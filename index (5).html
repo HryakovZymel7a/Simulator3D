@@ -1,0 +1,3954 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Шишига 66: Гараж и Бездорожье 3D</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #111315;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+      color: #f3f4f6;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Стартовый экран */
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at center, #1f2937 0%, #0b0d10 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 18px;
+    }
+
+    #start-screen h1 {
+      font-size: clamp(20px, 3.8vw, 34px);
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+      color: #fbbf24;
+      text-transform: uppercase;
+    }
+
+    #start-screen p {
+      font-size: clamp(12px, 1.85vw, 15px);
+      color: #d1d5db;
+      max-width: 600px;
+      line-height: 1.45;
+      margin-bottom: 14px;
+    }
+
+    #load-box {
+      width: min(320px, 80vw);
+      margin-bottom: 16px;
+    }
+
+    #load-status {
+      font-size: 12px;
+      color: #9ca3af;
+      margin-bottom: 6px;
+    }
+
+    #load-bar-bg {
+      width: 100%;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    #load-bar-fill {
+      width: 8%;
+      height: 100%;
+      background: linear-gradient(90deg, #16a34a, #4ade80);
+      transition: width 0.2s ease;
+    }
+
+    #btn-start {
+      padding: 13px 34px;
+      font-size: 17px;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      background: #16a34a;
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(22, 163, 74, 0.45);
+      cursor: pointer;
+    }
+
+    #btn-start:active {
+      transform: scale(0.96);
+    }
+
+    /* Предупреждение о портретной ориентации */
+    #rotate-warning {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: #0f172a;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      font-size: 20px;
+      font-weight: 700;
+      color: #fbbf24;
+    }
+
+    @media screen and (orientation: portrait) {
+      #rotate-warning {
+        display: flex;
+      }
+    }
+
+    /* Слой сенсорного ввода (активен только в режиме пешком) */
+    #touch-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+    }
+
+    /* Прицел в режиме от 1-го лица */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      margin: -4px 0 0 -4px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+      z-index: 15;
+      transition: transform 0.12s, background 0.12s;
+    }
+
+    #crosshair.active {
+      transform: scale(1.7);
+      background: #4ade80;
+    }
+
+    /* Виртуальный стик ходьбы */
+    #joystick-base {
+      position: fixed;
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      background: rgba(15, 23, 42, 0.35);
+      pointer-events: none;
+      z-index: 14;
+      display: none;
+      transform: translate(-50%, -50%);
+    }
+
+    #joystick-nub {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 46px;
+      height: 46px;
+      margin: -23px 0 0 -23px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    /* Верхняя панель задач (Фаза 1) */
+    #walk-hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    #task-list {
+      position: fixed;
+      top: 12px;
+      left: 14px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.55;
+      backdrop-filter: blur(4px);
+    }
+
+    #task-list .title {
+      font-weight: 700;
+      color: #fbbf24;
+      margin-bottom: 4px;
+      font-size: 13px;
+      text-transform: uppercase;
+    }
+
+    .task-done {
+      color: #4ade80;
+      text-decoration: line-through;
+      opacity: 0.85;
+    }
+
+    #held-indicator {
+      position: fixed;
+      top: 12px;
+      right: 14px;
+      background: rgba(22, 163, 74, 0.85);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+    }
+
+    /* Контекстная кнопка взаимодействия */
+    #btn-interact {
+      position: fixed;
+      bottom: 22%;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: auto;
+      z-index: 30;
+      padding: 13px 26px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #052e16;
+      background: #4ade80;
+      border: 2px solid #bbf7d0;
+      border-radius: 12px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6);
+      display: none;
+    }
+
+    #btn-interact:active {
+      transform: translateX(-50%) scale(0.95);
+    }
+
+    /* Интерфейс вождения (Фаза 2) */
+    #drive-hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 25;
+      display: none;
+    }
+
+    /* Верхняя панель тумблеров и телеметрии — строго в одну строку */
+    #top-bar {
+      position: fixed;
+      top: 8px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .switch-group {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 4px;
+      pointer-events: auto;
+      min-width: 0;
+    }
+
+    .dash-btn {
+      padding: 6px 8px;
+      font-size: clamp(9.5px, 1.35vw, 11.5px);
+      font-weight: 800;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(17, 24, 39, 0.82);
+      color: #e5e7eb;
+      letter-spacing: 0.25px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .dash-btn.on {
+      background: #15803d;
+      border-color: #86efac;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.55);
+    }
+
+    .dash-btn.warn {
+      background: #b45309;
+      border-color: #fcd34d;
+      color: #fff;
+    }
+
+    .dash-btn.exit {
+      background: rgba(127, 29, 29, 0.85);
+      border-color: #fca5a5;
+    }
+
+    #telemetry {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: clamp(10px, 1.3vw, 11.5px);
+      font-weight: 700;
+      text-align: right;
+      white-space: nowrap;
+      flex-shrink: 0;
+      pointer-events: auto;
+    }
+
+    #speed-val {
+      font-size: clamp(13px, 1.8vw, 15px);
+      color: #fbbf24;
+    }
+
+    /* Компактная мини-карта 500x500м */
+    #minimap-wrap {
+      position: fixed;
+      top: 52px;
+      right: 10px;
+      width: 96px;
+      height: 96px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 42, 0.78);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      pointer-events: auto;
+    }
+
+    #minimap-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #minimap-label {
+      position: absolute;
+      bottom: 2px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 8.5px;
+      font-weight: 700;
+      color: #fde68a;
+      text-shadow: 0 1px 2px #000;
+      pointer-events: none;
+    }
+
+    /* Кнопка погрузки брёвен на складе и восстановления при перевороте */
+    #btn-load-cargo, #btn-recover {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: auto;
+      padding: 9px 18px;
+      font-size: 13px;
+      font-weight: 800;
+      border-radius: 10px;
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      display: none;
+    }
+
+    #btn-load-cargo {
+      top: 52px;
+      border: 2px solid #fde047;
+      background: #ca8a04;
+    }
+
+    #btn-recover {
+      top: 96px;
+      border: 2px solid #fca5a5;
+      background: #dc2626;
+    }
+
+    /* Всплывающая подсказка по центру сверху */
+    #toast-msg {
+      position: fixed;
+      top: 50px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid #fbbf24;
+      color: #fef08a;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.25s;
+      pointer-events: none;
+      z-index: 40;
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Нижние кнопки руления и педали под большие пальцы */
+    .steer-pad {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      display: flex;
+      gap: 14px;
+      pointer-events: auto;
+    }
+
+    .pedal-pad {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-end;
+      pointer-events: auto;
+    }
+
+    .ctrl-btn {
+      width: 78px;
+      height: 78px;
+      border-radius: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      background: rgba(30, 41, 59, 0.72);
+      color: #f8fafc;
+      font-size: 26px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    }
+
+    .ctrl-btn.pressed {
+      background: rgba(59, 130, 246, 0.82);
+      border-color: #93c5fd;
+      transform: scale(0.95);
+    }
+
+    #btn-brake {
+      width: 76px;
+      height: 74px;
+      font-size: 12px;
+      line-height: 1.2;
+      text-align: center;
+      background: rgba(127, 29, 29, 0.75);
+      border-color: rgba(252, 165, 165, 0.4);
+    }
+
+    #btn-brake.pressed {
+      background: rgba(220, 38, 38, 0.9);
+    }
+
+    #btn-gas {
+      width: 82px;
+      height: 98px;
+      font-size: 14px;
+      background: rgba(20, 83, 45, 0.78);
+      border-color: rgba(134, 239, 172, 0.45);
+    }
+
+    #btn-gas.pressed {
+      background: rgba(22, 163, 74, 0.92);
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://esm.sh/three@0.160.0",
+        "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/",
+        "cannon-es": "https://esm.sh/cannon-es@0.20.0"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <canvas id="game-canvas"></canvas>
+
+  <div id="rotate-warning">
+    Поверните смартфон горизонтально (альбомный режим)
+  </div>
+
+  <div id="start-screen">
+    <h1>Шишига 66: Гараж и Бездорожье</h1>
+    <p>
+      1. Соберите ГАЗ-66 в гараже: поставьте аккумулятор, переднее колесо и залейте солярку.<br>
+      2. Выезжайте на карту 500×500 м: деревня Сосновка, лесопилка с брёвнами, два грязевых брода и горный серпантин на сопку.
+    </p>
+    <div id="load-box">
+      <div id="load-status">Загрузка 3D-ассетов и мира 500×500 м...</div>
+      <div id="load-bar-bg"><div id="load-bar-fill"></div></div>
+    </div>
+    <button id="btn-start">В ГАРАЖ</button>
+  </div>
+
+  <div id="touch-layer"></div>
+  <div id="crosshair"></div>
+  <div id="joystick-base"><div id="joystick-nub"></div></div>
+  <div id="toast-msg"></div>
+
+  <!-- ФАЗА 1: HUD Пешком -->
+  <div id="walk-hud">
+    <div id="task-list">
+      <div class="title">Сборка ГАЗ-66</div>
+      <div id="task-battery">☐ 1. Установить аккумулятор</div>
+      <div id="task-wheel">☐ 2. Поставить переднее колесо</div>
+      <div id="task-fuel">☐ 3. Залить солярку из канистры</div>
+    </div>
+    <div id="held-indicator">В руках: —</div>
+    <button id="btn-interact">ВЗЯТЬ</button>
+  </div>
+
+  <!-- ФАЗА 2: HUD За рулём -->
+  <div id="drive-hud">
+    <div id="top-bar">
+      <div class="switch-group">
+        <button id="sw-ignition" class="dash-btn">ЗАЖИГАНИЕ</button>
+        <button id="sw-4x4" class="dash-btn">4x4</button>
+        <button id="sw-low" class="dash-btn">ПОНИЖАЙКА</button>
+        <button id="sw-cam" class="dash-btn">КАМЕРА: 3-Е ЛИЦО</button>
+        <button id="sw-exit" class="dash-btn exit">ВЫЙТИ</button>
+      </div>
+      <div id="telemetry">
+        <div><span id="speed-val">0</span> км/ч</div>
+        <div id="gear-status" style="color:#9ca3af;font-size:10px;">МОТОР ВЫКЛ</div>
+      </div>
+    </div>
+
+    <div id="minimap-wrap" title="Карта 500×500 м">
+      <canvas id="minimap-canvas" width="96" height="96"></canvas>
+      <div id="minimap-label">БАЗА</div>
+    </div>
+
+    <button id="btn-load-cargo">ЗАГРУЗИТЬ БРЁВНА</button>
+    <button id="btn-recover">ПОСТАВИТЬ НА КОЛЁСА</button>
+
+    <div class="steer-pad">
+      <button id="btn-left" class="ctrl-btn">◀</button>
+      <button id="btn-right" class="ctrl-btn">▶</button>
+    </div>
+
+    <div class="pedal-pad">
+      <button id="btn-brake" class="ctrl-btn">ТОРМОЗ<br>З.Х.</button>
+      <button id="btn-gas" class="ctrl-btn">ГАЗ</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import * as CANNON from 'cannon-es';
+
+    // =========================================================================
+    // 1. КОНФИГУРАЦИЯ КАРТЫ 500x500 М, ДОРОГ И РЕЛЬЕФА
+    // =========================================================================
+    const MAP_SIZE = 500;
+    const HALF_MAP = MAP_SIZE / 2;
+    const TERRAIN_SEGMENTS = 128;
+    const CELL_SIZE = MAP_SIZE / TERRAIN_SEGMENTS; // 3.90625 м
+
+    // Дорожная сеть (главное кольцо + деревня + лесопилка + горный перевал на сопку)
+    const ROADS = [
+      // 0: Главная дорога (Гараж -> Грязь #1 -> Деревня Сосновка -> Восточный спуск -> Южный лесной обход -> Западный хребет)
+      [
+        [0, -4], [0, 28], [0, 54], [8, 82], [28, 112], [66, 134], [112, 138], [150, 120],
+        [168, 80], [156, 34], [128, -22], [104, -80], [58, -124], [-8, -142], [-78, -128],
+        [-130, -84], [-154, -24], [-152, 34]
+      ],
+      // 1: Глубокий брод в овраге + серпантин на Сопку (-62, 174) + спуск в деревню
+      [
+        [-152, 34], [-136, 80], [-114, 118], [-94, 150], [-62, 174], [-26, 160], [-8, 128], [8, 82]
+      ],
+      // 2: Дорога на лесопилку и соединение с восточным кольцом
+      [
+        [0, 28], [30, 28], [62, 28], [108, 32], [156, 34]
+      ],
+      // 3: Западная просека от гаража к хребту
+      [
+        [0, 28], [-34, 30], [-72, 42], [-112, 40], [-152, 34]
+      ]
+    ];
+
+    const MUD_ZONES = [
+      // Яма №1 — ближняя грязь на выезде из гаража
+      { name: 'ГРЯЗЬ №1', x: 0, z: 43, halfX: 6.2, halfZ: 9.5, rot: 0 },
+      // Яма №2 — глубокий лесной брод в западном овраге
+      { name: 'ГЛУБОКИЙ БРОД', x: -124, z: 100, halfX: 11.0, halfZ: 15.0, rot: -0.45 }
+    ];
+
+    const SAWMILL_ZONE = { x: 62, z: 28, radius: 7.5 };
+    const HILLTOP_ZONE = { x: -62, z: 174, radius: 8.5 };
+
+    function smoothstep(edge0, edge1, x) {
+      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    }
+
+    function distToSegment(px, pz, ax, az, bx, bz) {
+      const dx = bx - ax;
+      const dz = bz - az;
+      const len2 = dx * dx + dz * dz;
+      if (len2 < 1e-6) return Math.hypot(px - ax, pz - az);
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2));
+      return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+    }
+
+    function getMinRoadDistance(x, z) {
+      let md = 9999;
+      for (let r = 0; r < ROADS.length; r++) {
+        const poly = ROADS[r];
+        for (let i = 0; i < poly.length - 1; i++) {
+          const d = distToSegment(x, z, poly[i][0], poly[i][1], poly[i + 1][0], poly[i + 1][1]);
+          if (d < md) md = d;
+        }
+      }
+      return md;
+    }
+
+    // Единая детерминированная функция высоты для Three.js-террейна и CANNON.Heightfield
+    function getTerrainHeight(x, z) {
+      let h =
+        Math.sin(x * 0.013) * Math.cos(z * 0.013) * 3.8 +
+        Math.sin(x * 0.026 + 1.1) * Math.sin(z * 0.024 + 0.5) * 1.8 +
+        Math.cos((x + z) * 0.018) * 1.5 +
+        Math.sin(x * 0.055) * Math.cos(z * 0.052) * 0.45;
+
+      // Главная сопка на северо-западе (-62, 174)
+      const dHill = Math.hypot(x - (-62), z - 174);
+      h += 17.5 * Math.exp(-(dHill * dHill) / (86 * 86));
+
+      // Западный лесной хребет
+      const dWest = Math.hypot(x - (-152), z - 10);
+      h += 8.0 * Math.exp(-(dWest * dWest) / (85 * 85));
+
+      // Южный перевал
+      const dSouth = Math.hypot(x - 0, z - (-142));
+      h += 10.0 * Math.exp(-(dSouth * dSouth) / (95 * 95));
+
+      // Глубокий грязевой овраг (-126, 98)
+      const dRavine = Math.hypot(x - (-126), z - 98);
+      h -= 3.5 * Math.exp(-(dRavine * dRavine) / (44 * 44));
+
+      // Естественное горное обрамление по краям карты 500x500 м
+      const edge = Math.max(Math.abs(x), Math.abs(z));
+      if (edge > 184) {
+        const t = smoothstep(184, 250, edge);
+        h += t * (28.0 + 6.5 * Math.sin(x * 0.048) * Math.cos(z * 0.048));
+      }
+
+      // Ровная площадка стартовой базы и гаража (Y = 0)
+      const dGar = Math.hypot((x - 0) * 0.85, (z - (-4)) * 0.65);
+      const wGar = 1.0 - smoothstep(22, 56, dGar);
+      h = h * (1 - wGar) + 0.0 * wGar;
+
+      // Ближняя грязевая яма (0, 43) -> плавное углубление -0.35 м
+      const dMud1 = Math.hypot((x - 0) * 1.1, (z - 43) * 0.72);
+      const wMud1 = 1.0 - smoothstep(7, 24, dMud1);
+      h = h * (1 - wMud1) + (-0.35) * wMud1;
+
+      // Площадка лесопилки (62, 28) -> ровный двор Y = 1.6 м
+      const dSaw = Math.hypot(x - 62, z - 28);
+      const wSaw = 1.0 - smoothstep(14, 42, dSaw);
+      h = h * (1 - wSaw) + 1.6 * wSaw;
+
+      // Обзорная площадка на вершине сопки (-62, 174) -> ровное плато Y = 18.0 м
+      const dTop = Math.hypot(x - (-62), z - 174);
+      const wTop = 1.0 - smoothstep(10, 34, dTop);
+      h = h * (1 - wTop) + 18.0 * wTop;
+
+      // Пологая терраса для деревни Сосновка вдоль дороги (28, 112) .. (148, 122)
+      const dVil = distToSegment(x, z, 28, 112, 148, 122);
+      const wVil = (1.0 - smoothstep(18, 48, dVil)) * 0.72;
+      h = h * (1 - wVil) + 4.2 * wVil;
+
+      return h;
+    }
+
+    function isPointInMud(x, z) {
+      for (let i = 0; i < MUD_ZONES.length; i++) {
+        const m = MUD_ZONES[i];
+        const dx = x - m.x;
+        const dz = z - m.z;
+        const c = Math.cos(-m.rot);
+        const s = Math.sin(-m.rot);
+        const lx = dx * c - dz * s;
+        const lz = dx * s + dz * c;
+        if (Math.abs(lx) < m.halfX && Math.abs(lz) < m.halfZ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Детерминированный генератор псевдослучайных чисел для леса, камней и пропов
+    function createRng(seed) {
+      let s = seed >>> 0;
+      return () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    // =========================================================================
+    // 2. ЗАГРУЗКА 1K-ТЕКСТУР (СУЩЕСТВУЮЩИЕ + НОВЫЙ ПАКЕТ №1) И МАТЕРИАЛЫ
+    // =========================================================================
+    const textureLoader = new THREE.TextureLoader();
+
+    function loadTex(path, repeatX = 1, repeatY = 1) {
+      const tex = textureLoader.load(path);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // Кирпич, бетон, доски, грунт, кора из базового пакета
+    const texGarageBrickLong = loadTex('textures/slumped_mortar_brick_diff_1k.jpg', 3, 1.5);
+    const texGarageBrickFront = loadTex('textures/slumped_mortar_brick_diff_1k.jpg', 2, 1.5);
+    const texGarageBrickPillar = loadTex('textures/slumped_mortar_brick_diff_1k.jpg', 0.65, 1.5);
+    const texGarageBrickLintel = loadTex('textures/slumped_mortar_brick_diff_1k.jpg', 1.5, 0.35);
+    const texGarageConcrete = loadTex('textures/gravel_concrete_03_diff_1k.jpg', 3, 3);
+    const texWarehouseConcrete = loadTex('textures/gravel_concrete_03_diff_1k.jpg', 3, 2);
+    const texRustCab = loadTex('textures/rust_coarse_01_diff_1k.jpg', 1, 1);
+    const texPlanksTruck = loadTex('textures/weathered_plank_siding_diff_1k.jpg', 2, 1);
+    const texPlanksFence = loadTex('textures/weathered_plank_siding_diff_1k.jpg', 3, 1);
+    const texForestGround = loadTex('textures/brown_mud_leaves_01_diff_1k.jpg', 48, 48);
+    const texDirtRoad = loadTex('textures/brown_mud_03_diff_1k.jpg', 1, 1);
+    const texMudPit = loadTex('textures/brown_mud_03_diff_1k.jpg', 2, 4);
+    const texTireRubber = loadTex('textures/rubber_tiles_diff_1k.jpg', 4, 1);
+    const texLogBark = loadTex('textures/bark_brown_01_diff_1k.jpg', 2, 1);
+    const texPoleBark = loadTex('textures/bark_brown_01_diff_1k.jpg', 1, 3);
+
+    // Новые 1K-текстуры Пакета №1 (строгие имена файлов)
+    const texCorrugatedCleanGate = loadTex('textures/corrugated_iron_diff_1k.jpg', 1.4, 1.8);
+    const texCorrugatedCleanWall = loadTex('textures/corrugated_iron_diff_1k.jpg', 3, 1.5);
+    const texCorrugatedWornRoof = loadTex('textures/worn_corrugated_iron_diff_1k.jpg', 3, 3.5);
+    const texCorrugatedWornCanopy = loadTex('textures/worn_corrugated_iron_diff_1k.jpg', 2.2, 2.8);
+    const texRustyMetal04 = loadTex('textures/rusty_metal_04_diff_1k.jpg', 1, 1);
+    const texRustyMetal04Tile = loadTex('textures/rusty_metal_04_diff_1k.jpg', 2, 1);
+
+    const MATERIALS = {
+      // Гараж, навес и база
+      garageBrickLong: new THREE.MeshStandardMaterial({
+        map: texGarageBrickLong, bumpMap: texGarageBrickLong, bumpScale: 0.05,
+        color: 0xdddddd, roughness: 0.9, metalness: 0.04
+      }),
+      garageBrickFront: new THREE.MeshStandardMaterial({
+        map: texGarageBrickFront, bumpMap: texGarageBrickFront, bumpScale: 0.05,
+        color: 0xdddddd, roughness: 0.9, metalness: 0.04
+      }),
+      garageBrickPillar: new THREE.MeshStandardMaterial({
+        map: texGarageBrickPillar, bumpMap: texGarageBrickPillar, bumpScale: 0.05,
+        color: 0xdddddd, roughness: 0.9, metalness: 0.04
+      }),
+      garageBrickLintel: new THREE.MeshStandardMaterial({
+        map: texGarageBrickLintel, bumpMap: texGarageBrickLintel, bumpScale: 0.05,
+        color: 0xdddddd, roughness: 0.9, metalness: 0.04
+      }),
+      garageConcrete: new THREE.MeshStandardMaterial({
+        map: texGarageConcrete, bumpMap: texGarageConcrete, bumpScale: 0.04,
+        color: 0xd8d8d8, roughness: 0.85, metalness: 0.04
+      }),
+      // Ржавый профнастил для крыш гаража, навеса и лесопилки
+      corrugatedWornRoof: new THREE.MeshStandardMaterial({
+        map: texCorrugatedWornRoof, bumpMap: texCorrugatedWornRoof, bumpScale: 0.05,
+        color: 0xd8d4ce, roughness: 0.72, metalness: 0.35
+      }),
+      corrugatedWornCanopy: new THREE.MeshStandardMaterial({
+        map: texCorrugatedWornCanopy, bumpMap: texCorrugatedWornCanopy, bumpScale: 0.05,
+        color: 0xd4cfc7, roughness: 0.74, metalness: 0.32
+      }),
+      // Чистый профнастил для ворот гаража, пристроя и стен лесопилки
+      corrugatedCleanGate: new THREE.MeshStandardMaterial({
+        map: texCorrugatedCleanGate, bumpMap: texCorrugatedCleanGate, bumpScale: 0.04,
+        color: 0xcbd5df, roughness: 0.56, metalness: 0.42
+      }),
+      corrugatedCleanWall: new THREE.MeshStandardMaterial({
+        map: texCorrugatedCleanWall, bumpMap: texCorrugatedCleanWall, bumpScale: 0.04,
+        color: 0xd0d8e0, roughness: 0.58, metalness: 0.38
+      }),
+      // Ржавый металл 04 для балок, опор навеса, рам ворот, стеллажей и верстака
+      rustyMetalBeam: new THREE.MeshStandardMaterial({
+        map: texRustyMetal04, bumpMap: texRustyMetal04, bumpScale: 0.05,
+        color: 0xc8c2bc, roughness: 0.68, metalness: 0.42
+      }),
+      rustyMetalTank: new THREE.MeshStandardMaterial({
+        map: texRustyMetal04Tile, bumpMap: texRustyMetal04Tile, bumpScale: 0.05,
+        color: 0xc2b8ae, roughness: 0.65, metalness: 0.38
+      }),
+      workbenchWood: new THREE.MeshStandardMaterial({
+        map: texPlanksTruck, bumpMap: texPlanksTruck, bumpScale: 0.05,
+        color: 0xd8c8b4, roughness: 0.85, metalness: 0.04
+      }),
+      fenceWood: new THREE.MeshStandardMaterial({
+        map: texPlanksFence, bumpMap: texPlanksFence, bumpScale: 0.05,
+        color: 0xd5c4ae, roughness: 0.88, metalness: 0.03
+      }),
+      lampBulb: new THREE.MeshStandardMaterial({
+        color: 0xfff5d6, emissive: 0xffc15e, emissiveIntensity: 2.0, roughness: 0.2
+      }),
+
+      // Фоллбэк-материалы ГАЗ-66 (используются до подгрузки models/gaz_66.glb и для светотехники)
+      truckCab: new THREE.MeshStandardMaterial({
+        map: texRustCab, bumpMap: texRustCab, bumpScale: 0.04,
+        color: 0x8fa87e, roughness: 0.65, metalness: 0.15
+      }),
+      truckCabDark: new THREE.MeshStandardMaterial({
+        map: texRustCab, bumpMap: texRustCab, bumpScale: 0.04,
+        color: 0x6f8461, roughness: 0.68, metalness: 0.15
+      }),
+      truckChassis: new THREE.MeshStandardMaterial({
+        map: texRustyMetal04, bumpMap: texRustyMetal04, bumpScale: 0.04,
+        color: 0xb8b8b8, roughness: 0.62, metalness: 0.3
+      }),
+      truckBedWood: new THREE.MeshStandardMaterial({
+        map: texPlanksTruck, bumpMap: texPlanksTruck, bumpScale: 0.05,
+        color: 0xd8c8b4, roughness: 0.85, metalness: 0.04
+      }),
+      truckGlass: new THREE.MeshStandardMaterial({
+        color: 0xbcd8f5, roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.34
+      }),
+      truckHeadlight: new THREE.MeshStandardMaterial({
+        color: 0xfef3c7, emissive: 0xfff0a8, emissiveIntensity: 0.18, roughness: 0.2
+      }),
+      truckHeadlightBeam: new THREE.MeshBasicMaterial({
+        color: 0xfff6cc, transparent: true, opacity: 0.13,
+        depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+      }),
+      truckTailLight: new THREE.MeshStandardMaterial({
+        color: 0x991b1b, emissive: 0xff1e1e, emissiveIntensity: 0.12, roughness: 0.3
+      }),
+      tireRubber: new THREE.MeshStandardMaterial({
+        map: texTireRubber, bumpMap: texTireRubber, bumpScale: 0.05,
+        color: 0x777777, roughness: 0.85, metalness: 0.05
+      }),
+      wheelRim: new THREE.MeshStandardMaterial({
+        map: texRustyMetal04, bumpMap: texRustyMetal04, bumpScale: 0.04,
+        color: 0xbbbbbb, roughness: 0.6, metalness: 0.28
+      }),
+      steeringWheel: new THREE.MeshStandardMaterial({ color: 0x2c2f34, roughness: 0.55, metalness: 0.2 }),
+
+      // Детали на верстаке (фоллбэк до подгрузки GLB) и слоты установки
+      batteryCase: new THREE.MeshStandardMaterial({ color: 0x3b4049, roughness: 0.5, metalness: 0.15 }),
+      batteryTerminalRed: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4, metalness: 0.25 }),
+      jerrycanRed: new THREE.MeshStandardMaterial({
+        map: texRustyMetal04, bumpMap: texRustyMetal04, bumpScale: 0.03,
+        color: 0xdc2626, roughness: 0.55, metalness: 0.25
+      }),
+      jackStand: new THREE.MeshStandardMaterial({
+        map: texRustyMetal04, bumpMap: texRustyMetal04, bumpScale: 0.03,
+        color: 0xf59e0b, roughness: 0.55, metalness: 0.25
+      }),
+      slotGhost: new THREE.MeshStandardMaterial({
+        color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.38,
+        roughness: 0.3, transparent: true, opacity: 0.48, depthWrite: false
+      }),
+
+      // Рельеф 500x500м, дороги, грязь, брёвна, ЛЭП, склад
+      terrainSurface: new THREE.MeshStandardMaterial({
+        map: texForestGround, bumpMap: texForestGround, bumpScale: 0.06,
+        vertexColors: true, roughness: 0.94, metalness: 0.02
+      }),
+      dirtRoadRibbon: new THREE.MeshStandardMaterial({
+        map: texDirtRoad, bumpMap: texDirtRoad, bumpScale: 0.05,
+        color: 0xcabaa5, roughness: 0.9, metalness: 0.02,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2
+      }),
+      mudPit: new THREE.MeshStandardMaterial({
+        map: texMudPit, bumpMap: texMudPit, bumpScale: 0.06,
+        color: 0x6e5844, roughness: 0.30, metalness: 0.08,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4
+      }),
+      logBark: new THREE.MeshStandardMaterial({
+        map: texLogBark, bumpMap: texLogBark, bumpScale: 0.06,
+        color: 0xdccbb8, roughness: 0.9, metalness: 0.02
+      }),
+      logCut: new THREE.MeshStandardMaterial({ color: 0xd6b07c, roughness: 0.85, metalness: 0.02 }),
+      powerPole: new THREE.MeshStandardMaterial({
+        map: texPoleBark, bumpMap: texPoleBark, bumpScale: 0.05,
+        color: 0xb8a48e, roughness: 0.88, metalness: 0.04
+      }),
+      powerWire: new THREE.LineBasicMaterial({ color: 0x252a30 }),
+      warehouseWall: new THREE.MeshStandardMaterial({
+        map: texWarehouseConcrete, bumpMap: texWarehouseConcrete, bumpScale: 0.05,
+        color: 0xd8c8b4, roughness: 0.85, metalness: 0.04
+      }),
+      loadingZone: new THREE.MeshStandardMaterial({
+        color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.25,
+        transparent: true, opacity: 0.42, depthWrite: false
+      }),
+      signPost: new THREE.MeshStandardMaterial({
+        color: 0x3b82f6, roughness: 0.5, metalness: 0.2
+      })
+    };
+
+    // =========================================================================
+    // 3. ПРОЦЕДУРНЫЙ ЗВУК (Web Audio API)
+    // =========================================================================
+    class ProceduralAudio {
+      constructor() {
+        this.ctx = null;
+        this.engineOsc1 = null;
+        this.engineOsc2 = null;
+        this.engineLfo = null;
+        this.engineGain = null;
+        this.engineFilter = null;
+        this.initialized = false;
+      }
+
+      init() {
+        if (this.initialized) {
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+          return;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+
+        this.engineOsc1 = this.ctx.createOscillator();
+        this.engineOsc2 = this.ctx.createOscillator();
+        this.engineLfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+
+        this.engineFilter = this.ctx.createBiquadFilter();
+        this.engineGain = this.ctx.createGain();
+
+        this.engineOsc1.type = 'sawtooth';
+        this.engineOsc2.type = 'triangle';
+        this.engineLfo.type = 'sine';
+
+        this.engineOsc1.frequency.value = 28;
+        this.engineOsc2.frequency.value = 14;
+        this.engineLfo.frequency.value = 14;
+        lfoGain.gain.value = 0.06;
+
+        this.engineFilter.type = 'lowpass';
+        this.engineFilter.frequency.value = 170;
+        this.engineFilter.Q.value = 3.5;
+
+        this.engineGain.gain.value = 0.0;
+
+        this.engineLfo.connect(lfoGain);
+        lfoGain.connect(this.engineGain.gain);
+        this.engineOsc1.connect(this.engineFilter);
+        this.engineOsc2.connect(this.engineFilter);
+        this.engineFilter.connect(this.engineGain);
+        this.engineGain.connect(this.ctx.destination);
+
+        this.engineOsc1.start();
+        this.engineOsc2.start();
+        this.engineLfo.start();
+        this.initialized = true;
+      }
+
+      playMetalClank() {
+        if (!this.initialized) return;
+        const now = this.ctx.currentTime;
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc1.type = 'triangle';
+        osc2.type = 'square';
+        osc1.frequency.setValueAtTime(210, now);
+        osc1.frequency.exponentialRampToValueAtTime(58, now + 0.18);
+        osc2.frequency.setValueAtTime(480, now);
+        osc2.frequency.exponentialRampToValueAtTime(110, now + 0.14);
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.23);
+        osc2.stop(now + 0.23);
+      }
+
+      playFuelPour() {
+        if (!this.initialized) return;
+        const now = this.ctx.currentTime;
+        for (let i = 0; i < 5; i++) {
+          const t = now + i * 0.13;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(240 + i * 25, t);
+          osc.frequency.exponentialRampToValueAtTime(430 + i * 30, t + 0.09);
+          gain.gain.setValueAtTime(0.16, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.12);
+        }
+      }
+
+      playSwitch() {
+        if (!this.initialized) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(650, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.04);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      }
+
+      playStarter(onDone) {
+        if (!this.initialized) {
+          if (onDone) onDone();
+          return;
+        }
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(95, now);
+        osc.frequency.linearRampToValueAtTime(125, now + 0.65);
+        lfo.type = 'sine';
+        lfo.frequency.value = 11;
+        lfoGain.gain.value = 28;
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.setValueAtTime(0.18, now + 0.58);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        lfo.start(now);
+        osc.stop(now + 0.7);
+        lfo.stop(now + 0.7);
+        setTimeout(() => { if (onDone) onDone(); }, 620);
+      }
+
+      updateEngine(isRunning, rpmNorm) {
+        if (!this.initialized) return;
+        const now = this.ctx.currentTime;
+        if (!isRunning) {
+          this.engineGain.gain.setTargetAtTime(0.0, now, 0.08);
+          return;
+        }
+        const clampedRpm = Math.max(0, Math.min(1, rpmNorm));
+        const baseFreq = 26 + clampedRpm * 46;
+        this.engineOsc1.frequency.setTargetAtTime(baseFreq, now, 0.06);
+        this.engineOsc2.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.06);
+        this.engineLfo.frequency.setTargetAtTime(13 + clampedRpm * 24, now, 0.06);
+        this.engineFilter.frequency.setTargetAtTime(160 + clampedRpm * 340, now, 0.06);
+        this.engineGain.gain.setTargetAtTime(0.14 + clampedRpm * 0.12, now, 0.08);
+      }
+    }
+
+    const audio = new ProceduralAudio();
+
+    // =========================================================================
+    // 4. СЦЕНА THREE.JS, НЕБО PMREM, ДИНАМИЧЕСКИЕ ТЕНИ И ФИЗИКА CANNON-ES
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // Ограничение DPR до 1.5 удерживает 60 FPS на мобильных GPU при чёткой 1K-картинке
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.32;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9aa8b2);
+    scene.fog = new THREE.FogExp2(0x9aa8b2, 0.0042);
+
+    function createOvercastEnvMap(glRenderer) {
+      const envCanvas = document.createElement('canvas');
+      envCanvas.width = 256;
+      envCanvas.height = 128;
+      const ctx = envCanvas.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, envCanvas.height);
+      grad.addColorStop(0.00, '#dbe6f0');
+      grad.addColorStop(0.45, '#b8c7d4');
+      grad.addColorStop(0.54, '#8b8378');
+      grad.addColorStop(1.00, '#5a5046');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, envCanvas.width, envCanvas.height);
+
+      const sunGlow = ctx.createRadialGradient(185, 34, 4, 185, 34, 46);
+      sunGlow.addColorStop(0, 'rgba(255, 250, 238, 0.85)');
+      sunGlow.addColorStop(1, 'rgba(255, 250, 238, 0.0)');
+      ctx.fillStyle = sunGlow;
+      ctx.fillRect(0, 0, envCanvas.width, envCanvas.height);
+
+      const envTex = new THREE.CanvasTexture(envCanvas);
+      envTex.colorSpace = THREE.SRGBColorSpace;
+      envTex.mapping = THREE.EquirectangularReflectionMapping;
+
+      const envScene = new THREE.Scene();
+      const skyGeo = new THREE.SphereGeometry(20, 24, 16);
+      const skyMat = new THREE.MeshBasicMaterial({ map: envTex, side: THREE.BackSide });
+      envScene.add(new THREE.Mesh(skyGeo, skyMat));
+
+      const pmrem = new THREE.PMREMGenerator(glRenderer);
+      pmrem.compileEquirectangularShader();
+      const envRT = pmrem.fromScene(envScene, 0.04);
+
+      skyGeo.dispose();
+      skyMat.dispose();
+      envTex.dispose();
+      pmrem.dispose();
+      return envRT.texture;
+    }
+
+    scene.environment = createOvercastEnvMap(renderer);
+
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.12, 360);
+    scene.add(camera);
+
+    const hemiLight = new THREE.HemisphereLight(0xdce6f0, 0x5c5346, 1.3);
+    scene.add(hemiLight);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.42);
+    scene.add(ambientLight);
+
+    // Солнце с динамически следующей за игроком зоной теней 1024x1024 по всей карте 500x500 м
+    const sunOffset = new THREE.Vector3(38, 54, 42);
+    const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.45);
+    sunLight.position.copy(sunOffset);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.04;
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 180;
+    const SHADOW_EXTENT = 46;
+    sunLight.shadow.camera.left = -SHADOW_EXTENT;
+    sunLight.shadow.camera.right = SHADOW_EXTENT;
+    sunLight.shadow.camera.top = SHADOW_EXTENT;
+    sunLight.shadow.camera.bottom = -SHADOW_EXTENT;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+
+    function updateSunShadowFocus(fx, fy, fz) {
+      // Квантование позиции теневой камеры убирает мерцание теней при движении
+      const snap = 2.0;
+      const sx = Math.round(fx / snap) * snap;
+      const sy = Math.round(fy / snap) * snap;
+      const sz = Math.round(fz / snap) * snap;
+      sunLight.target.position.set(sx, sy, sz);
+      sunLight.position.set(sx + sunOffset.x, sy + sunOffset.y, sz + sunOffset.z);
+    }
+
+    // Тёплая лампа в гараже
+    const garageLamp = new THREE.PointLight(0xffb84d, 4.6, 22, 1.3);
+    garageLamp.position.set(0, 4.25, -6.5);
+    scene.add(garageLamp);
+
+    const lampCord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 6), MATERIALS.rustyMetalBeam);
+    lampCord.position.set(0, 4.55, -6.5);
+    scene.add(lampCord);
+    const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.18, 12, 1, true), MATERIALS.rustyMetalBeam);
+    lampShade.position.set(0, 4.32, -6.5);
+    scene.add(lampShade);
+    const lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), MATERIALS.lampBulb);
+    lampBulb.position.set(0, 4.22, -6.5);
+    scene.add(lampBulb);
+
+    // Физический мир Cannon-es
+    const world = new CANNON.World();
+    world.gravity.set(0, -9.82, 0);
+    world.broadphase = new CANNON.SAPBroadphase(world);
+    world.allowSleep = false;
+
+    const defaultPhysMat = new CANNON.Material('default');
+    const wheelPhysMat = new CANNON.Material('wheel');
+    const contactMat = new CANNON.ContactMaterial(wheelPhysMat, defaultPhysMat, {
+      friction: 0.72,
+      restitution: 0.04,
+      contactEquationStiffness: 1e6
+    });
+    world.addContactMaterial(contactMat);
+
+    // Списки коллайдеров для ходьбы и динамического пула деревьев/камней/бочек
+    const walkBoxColliders = []; // { minX, maxX, minZ, maxZ }
+    const spatialObstacles = []; // { x, y, z, radius, height, kind: 'cylinder'|'sphere' }
+
+    function registerWalkBox(cx, cz, w, d, rotY = 0) {
+      const ca = Math.abs(Math.cos(rotY));
+      const sa = Math.abs(Math.sin(rotY));
+      const hx = (w * ca + d * sa) * 0.5;
+      const hz = (w * sa + d * ca) * 0.5;
+      walkBoxColliders.push({ minX: cx - hx, maxX: cx + hx, minZ: cz - hz, maxZ: cz + hz });
+    }
+
+    function addStaticBox(w, h, d, x, y, z, material, rx = 0, ry = 0, rz = 0, castShadow = true, addWalkCol = true) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.position.set(x, y, z);
+      mesh.rotation.set(rx, ry, rz);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+
+      const body = new CANNON.Body({ mass: 0, material: defaultPhysMat });
+      body.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)));
+      body.position.set(x, y, z);
+      body.quaternion.setFromEuler(rx, ry, rz);
+      world.addBody(body);
+
+      if (addWalkCol && h > 0.6 && y - h / 2 < 2.2) {
+        registerWalkBox(x, z, w, d, ry);
+      }
+      return { mesh, body };
+    }
+
+    function addStaticBoxColliderOnly(w, h, d, x, y, z, ry = 0) {
+      const body = new CANNON.Body({ mass: 0, material: defaultPhysMat });
+      body.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)));
+      body.position.set(x, y, z);
+      body.quaternion.setFromEuler(0, ry, 0);
+      world.addBody(body);
+      registerWalkBox(x, z, w, d, ry);
+      return body;
+    }
+
+    // Пул из 20 переиспользуемых физических коллайдеров для 850+ деревьев, камней и бочек (60 FPS!)
+    const COLLIDER_POOL_SIZE = 20;
+    const colliderPool = [];
+    for (let i = 0; i < COLLIDER_POOL_SIZE; i++) {
+      const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: defaultPhysMat });
+      b.addShape(new CANNON.Cylinder(0.45, 0.55, 6.0, 8));
+      b.position.set(0, -120, 0);
+      world.addBody(b);
+      colliderPool.push({ body: b, assignedIdx: -1 });
+    }
+
+    const _nearestBuf = [];
+    function updateSpatialColliderPool(refX, refZ) {
+      _nearestBuf.length = 0;
+      const maxDist2 = 26 * 26;
+      for (let i = 0; i < spatialObstacles.length; i++) {
+        const ob = spatialObstacles[i];
+        const dx = ob.x - refX;
+        const dz = ob.z - refZ;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < maxDist2) {
+          _nearestBuf.push({ idx: i, d2 });
+        }
+      }
+      if (_nearestBuf.length > COLLIDER_POOL_SIZE) {
+        _nearestBuf.sort((a, b) => a.d2 - b.d2);
+      }
+      const count = Math.min(COLLIDER_POOL_SIZE, _nearestBuf.length);
+      for (let p = 0; p < COLLIDER_POOL_SIZE; p++) {
+        const slot = colliderPool[p];
+        if (p < count) {
+          const idx = _nearestBuf[p].idx;
+          if (slot.assignedIdx !== idx) {
+            const ob = spatialObstacles[idx];
+            slot.assignedIdx = idx;
+            slot.body.shapes.length = 0;
+            slot.body.shapeOffsets.length = 0;
+            slot.body.shapeOrientations.length = 0;
+            if (ob.kind === 'sphere') {
+              slot.body.addShape(new CANNON.Sphere(ob.radius));
+              slot.body.position.set(ob.x, ob.y + ob.radius * 0.65, ob.z);
+            } else {
+              slot.body.addShape(new CANNON.Cylinder(ob.radius, ob.radius * 1.1, ob.height, 8));
+              slot.body.position.set(ob.x, ob.y + ob.height * 0.5, ob.z);
+            }
+            slot.body.updateBoundingRadius();
+            slot.body.aabbNeedsUpdate = true;
+          }
+        } else if (slot.assignedIdx !== -1) {
+          slot.assignedIdx = -1;
+          slot.body.position.set(0, -120, 0);
+          slot.body.aabbNeedsUpdate = true;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. ПОСТРОЕНИЕ ТЕРРЕЙНА 500x500 М (HEIGHTFIELD + РЕЛЬЕФНЫЕ ДОРОГИ + ГРЯЗЬ)
+    // =========================================================================
+    function buildTerrain500() {
+      // 1) Физическая карта высот CANNON.Heightfield (129x129 узлов)
+      const matrix = [];
+      for (let i = 0; i <= TERRAIN_SEGMENTS; i++) {
+        const col = [];
+        const wx = -HALF_MAP + i * CELL_SIZE;
+        for (let j = 0; j <= TERRAIN_SEGMENTS; j++) {
+          const wz = HALF_MAP - j * CELL_SIZE;
+          col.push(getTerrainHeight(wx, wz));
+        }
+        matrix.push(col);
+      }
+
+      const hfShape = new CANNON.Heightfield(matrix, { elementSize: CELL_SIZE });
+      const hfBody = new CANNON.Body({ mass: 0, material: defaultPhysMat });
+      hfBody.addShape(hfShape);
+      hfBody.position.set(-HALF_MAP, 0, HALF_MAP);
+      hfBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+      world.addBody(hfBody);
+
+      // 2) Визуальный меш земли 500x500 м с вертексной окраской (тайга, грунт, высоты, грязь)
+      const geo = new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS);
+      geo.rotateX(-Math.PI / 2);
+
+      const posAttr = geo.attributes.position;
+      const colors = new Float32Array(posAttr.count * 3);
+      const colForest = new THREE.Color(0x9ea87a);
+      const colHigh = new THREE.Color(0xb8b29b);
+      const colRoadEdge = new THREE.Color(0xbfa78a);
+      const colMud = new THREE.Color(0x6b5642);
+      const tmpCol = new THREE.Color();
+
+      for (let i = 0; i < posAttr.count; i++) {
+        const vx = posAttr.getX(i);
+        const vz = posAttr.getZ(i);
+        const vy = getTerrainHeight(vx, vz);
+        posAttr.setY(i, vy);
+
+        const roadD = getMinRoadDistance(vx, vz);
+        const mudFlag = isPointInMud(vx, vz);
+
+        tmpCol.copy(colForest);
+        if (vy > 6) {
+          tmpCol.lerp(colHigh, smoothstep(6, 22, vy) * 0.65);
+        }
+        if (roadD < 9.5) {
+          tmpCol.lerp(colRoadEdge, (1 - smoothstep(3.5, 9.5, roadD)) * 0.72);
+        }
+        if (mudFlag) {
+          tmpCol.lerp(colMud, 0.85);
+        }
+
+        colors[i * 3] = tmpCol.r;
+        colors[i * 3 + 1] = tmpCol.g;
+        colors[i * 3 + 2] = tmpCol.b;
+      }
+
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+
+      const terrainMesh = new THREE.Mesh(geo, MATERIALS.terrainSurface);
+      terrainMesh.receiveShadow = true;
+      scene.add(terrainMesh);
+    }
+    buildTerrain500();
+
+    // Построение объединённой грунтовой дорожной сети по рельефу (всего 1 draw call!)
+    function buildRoadRibbons() {
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      let vertOffset = 0;
+
+      ROADS.forEach((poly, roadIdx) => {
+        const roadHalfW = roadIdx === 0 ? 4.8 : 4.2;
+        const sampled = [];
+        for (let i = 0; i < poly.length - 1; i++) {
+          const [ax, az] = poly[i];
+          const [bx, bz] = poly[i + 1];
+          const segLen = Math.hypot(bx - ax, bz - az);
+          const steps = Math.max(2, Math.ceil(segLen / 4.0));
+          for (let s = 0; s < steps; s++) {
+            if (i > 0 && s === 0) continue;
+            const t = s / steps;
+            sampled.push([ax + (bx - ax) * t, az + (bz - az) * t]);
+          }
+        }
+        sampled.push(poly[poly.length - 1]);
+
+        let distAccum = 0;
+        for (let i = 0; i < sampled.length; i++) {
+          const [cx, cz] = sampled[i];
+          const prev = sampled[Math.max(0, i - 1)];
+          const next = sampled[Math.min(sampled.length - 1, i + 1)];
+          let tx = next[0] - prev[0];
+          let tz = next[1] - prev[1];
+          const tl = Math.hypot(tx, tz) || 1;
+          tx /= tl;
+          tz /= tl;
+          const nx = -tz;
+          const nz = tx;
+
+          if (i > 0) {
+            distAccum += Math.hypot(cx - sampled[i - 1][0], cz - sampled[i - 1][1]);
+          }
+
+          const lx = cx + nx * roadHalfW;
+          const lz = cz + nz * roadHalfW;
+          const rx = cx - nx * roadHalfW;
+          const rz = cz - nz * roadHalfW;
+          const ly = getTerrainHeight(lx, lz) + 0.08;
+          const ry = getTerrainHeight(rx, rz) + 0.08;
+          const cy = getTerrainHeight(cx, cz) + 0.11;
+
+          // 3 вершины по ширине (левый край, центр, правый край) для точного облегания рельефа
+          positions.push(lx, ly, lz, cx, cy, cz, rx, ry, rz);
+          uvs.push(0, distAccum * 0.12, 0.5, distAccum * 0.12, 1, distAccum * 0.12);
+
+          if (i < sampled.length - 1) {
+            const a = vertOffset + i * 3;
+            const b = a + 3;
+            indices.push(a, a + 1, b, a + 1, b + 1, b);
+            indices.push(a + 1, a + 2, b + 1, a + 2, b + 2, b + 1);
+          }
+        }
+        vertOffset += sampled.length * 3;
+      });
+
+      const roadGeo = new THREE.BufferGeometry();
+      roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      roadGeo.setIndex(indices);
+      roadGeo.computeVertexNormals();
+
+      const roadMesh = new THREE.Mesh(roadGeo, MATERIALS.dirtRoadRibbon);
+      roadMesh.receiveShadow = true;
+      scene.add(roadMesh);
+    }
+    buildRoadRibbons();
+
+    // Визуальные грязевые ямы, облегающие рельеф
+    function buildMudPits() {
+      MUD_ZONES.forEach((m) => {
+        const segX = 8;
+        const segZ = 12;
+        const geo = new THREE.PlaneGeometry(m.halfX * 2, m.halfZ * 2, segX, segZ);
+        geo.rotateX(-Math.PI / 2);
+        const pos = geo.attributes.position;
+        const c = Math.cos(m.rot);
+        const s = Math.sin(m.rot);
+        for (let i = 0; i < pos.count; i++) {
+          const lx = pos.getX(i);
+          const lz = pos.getZ(i);
+          const wx = m.x + lx * c - lz * s;
+          const wz = m.z + lx * s + lz * c;
+          const edgeFade = Math.max(Math.abs(lx) / m.halfX, Math.abs(lz) / m.halfZ);
+          const lift = edgeFade > 0.85 ? 0.04 : 0.13;
+          pos.setXYZ(i, wx, getTerrainHeight(wx, wz) + lift, wz);
+        }
+        geo.computeVertexNormals();
+        const mudMesh = new THREE.Mesh(geo, MATERIALS.mudPit);
+        mudMesh.receiveShadow = true;
+        scene.add(mudMesh);
+      });
+    }
+    buildMudPits();
+
+    // =========================================================================
+    // 6. СТАРТОВАЯ БАЗА / ГАРАЖ, НАВЕС ИЗ ПРОФНАСТИЛА, СКЛАД, БРЁВНА И ЛЭП
+    // =========================================================================
+    // Пол гаража и бетонная площадка перед воротами
+    const garageFloor = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.08, 13.2), MATERIALS.garageConcrete);
+    garageFloor.position.set(0, 0.02, -6.5);
+    garageFloor.receiveShadow = true;
+    scene.add(garageFloor);
+
+    const yardPad = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.06, 7.0), MATERIALS.garageConcrete);
+    yardPad.position.set(0, 0.01, 3.6);
+    yardPad.receiveShadow = true;
+    scene.add(yardPad);
+
+    // Стены кирпичного гаража (X: -5..+5, Z: -13..0)
+    addStaticBox(10.4, 4.8, 0.4, 0, 2.4, -13, MATERIALS.garageBrickFront);
+    addStaticBox(0.4, 4.8, 13, 5, 2.4, -6.5, MATERIALS.garageBrickLong);
+    addStaticBox(0.4, 4.8, 13, -5, 2.4, -6.5, MATERIALS.garageBrickLong);
+    addStaticBox(2.2, 4.8, 0.4, 4.1, 2.4, 0, MATERIALS.garageBrickPillar);
+    addStaticBox(2.2, 4.8, 0.4, -4.1, 2.4, 0, MATERIALS.garageBrickPillar);
+    addStaticBox(6.2, 1.0, 0.4, 0, 4.3, 0, MATERIALS.garageBrickLintel);
+
+    // Крыша гаража из ржавого профнастила (worn_corrugated_iron_diff_1k.jpg) + карниз из ржавого металла
+    addStaticBox(11.2, 0.26, 14.2, 0, 4.96, -6.5, MATERIALS.corrugatedWornRoof, 0.03, 0, 0);
+    addStaticBox(11.3, 0.18, 0.16, 0, 4.88, 0.55, MATERIALS.rustyMetalBeam, 0, 0, 0, true, false);
+    addStaticBox(6.2, 0.18, 0.44, 0, 3.82, 0.02, MATERIALS.rustyMetalBeam, 0, 0, 0, true, false);
+
+    // Открытые створки ворот гаража из чистого профнастила (corrugated_iron_diff_1k.jpg) в раме из ржавого металла
+    addStaticBox(0.14, 3.7, 2.8, 3.12, 1.85, 1.4, MATERIALS.corrugatedCleanGate, 0, -0.25, 0);
+    addStaticBox(0.14, 3.7, 2.8, -3.12, 1.85, 1.4, MATERIALS.corrugatedCleanGate, 0, 0.25, 0);
+    addStaticBox(0.22, 3.8, 0.16, 3.0, 1.9, 0.05, MATERIALS.rustyMetalBeam, 0, 0, 0, true, false);
+    addStaticBox(0.22, 3.8, 0.16, -3.0, 1.9, 0.05, MATERIALS.rustyMetalBeam, 0, 0, 0, true, false);
+
+    // Боковой хозяйственный навес-пристрой у левой стены гаража (X: +5..+10.5, Z: -12..-2)
+    // Стойки из rusty_metal_04, задняя стенка из чистого профнастила, наклонная крыша из ржавого профнастила
+    addStaticBox(5.6, 3.5, 0.14, 7.8, 1.75, -12.0, MATERIALS.corrugatedCleanWall);
+    addStaticBox(0.18, 3.6, 0.18, 10.3, 1.8, -11.8, MATERIALS.rustyMetalBeam);
+    addStaticBox(0.18, 3.4, 0.18, 10.3, 1.7, -7.0, MATERIALS.rustyMetalBeam);
+    addStaticBox(0.18, 3.2, 0.18, 10.3, 1.6, -2.2, MATERIALS.rustyMetalBeam);
+    addStaticBox(6.0, 0.16, 10.6, 7.8, 3.65, -7.0, MATERIALS.corrugatedWornCanopy, 0, 0, -0.14, true, false);
+    // Горизонтальная топливная цистерна базы под навесом (rusty_metal_04_diff_1k.jpg)
+    const fuelTankCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 2.4, 14), MATERIALS.rustyMetalTank);
+    fuelTankCyl.rotation.z = Math.PI / 2;
+    fuelTankCyl.position.set(8.2, 1.12, -10.5);
+    fuelTankCyl.castShadow = true;
+    fuelTankCyl.receiveShadow = true;
+    scene.add(fuelTankCyl);
+    addStaticBoxColliderOnly(2.5, 1.8, 1.5, 8.2, 0.9, -10.5, 0);
+    addStaticBox(0.14, 0.72, 1.1, 7.4, 0.36, -10.5, MATERIALS.rustyMetalBeam, 0, 0, 0, true, false);
+    addStaticBox(0.14, 0.72, 1.1, 9.0, 0.36, -10.5, MATERIALS.rustyMetalBeam, 0, 0, 0, true, false);
+
+    // Верстак у правой стены гаража (X = -3.9, Z = -6.0)
+    addStaticBox(1.3, 0.08, 3.6, -3.9, 0.92, -6.0, MATERIALS.workbenchWood);
+    addStaticBox(0.1, 0.9, 0.1, -4.4, 0.45, -7.6, MATERIALS.rustyMetalBeam, 0, 0, 0, true, false);
+    addStaticBox(0.1, 0.9, 0.1, -3.4, 0.45, -7.6, MATERIALS.rustyMetalBeam, 0, 0, 0, true, false);
+    addStaticBox(0.1, 0.9, 0.1, -4.4, 0.45, -4.4, MATERIALS.rustyMetalBeam, 0, 0, 0, true, false);
+    addStaticBox(0.1, 0.9, 0.1, -3.4, 0.45, -4.4, MATERIALS.rustyMetalBeam, 0, 0, 0, true, false);
+    // Металлический стеллаж в заднем углу гаража
+    addStaticBox(2.2, 2.2, 0.65, -3.2, 1.1, -12.35, MATERIALS.rustyMetalBeam);
+
+    // Деревянный забор по периметру базы и деревни
+    function addFenceRun(x1, z1, x2, z2, withPhysics = true) {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      const cx = (x1 + x2) / 2;
+      const cz = (z1 + z2) / 2;
+      const cy = getTerrainHeight(cx, cz);
+      const rotY = Math.atan2(dx, dz);
+
+      if (withPhysics) {
+        addStaticBox(0.14, 1.75, len, cx, cy + 0.85, cz, MATERIALS.fenceWood, 0, rotY, 0);
+      } else {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.55, len), MATERIALS.fenceWood);
+        mesh.position.set(cx, cy + 0.72, cz);
+        mesh.rotation.y = rotY;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+        registerWalkBox(cx, cz, 0.25, len, rotY);
+      }
+
+      const postCount = Math.max(2, Math.round(len / 3.5) + 1);
+      for (let i = 0; i < postCount; i++) {
+        const t = i / (postCount - 1);
+        const px = x1 + dx * t;
+        const pz = z1 + dz * t;
+        const py = getTerrainHeight(px, pz);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.20, 1.92, 0.20), MATERIALS.powerPole);
+        post.position.set(px, py + 0.92, pz);
+        post.castShadow = true;
+        post.receiveShadow = true;
+        scene.add(post);
+      }
+    }
+
+    // Периметр стартовой базы с широким выездом
+    addFenceRun(-12.5, -17.0,  13.5, -17.0);
+    addFenceRun( 13.5, -17.0,  13.5,   7.5);
+    addFenceRun(-12.5, -17.0, -12.5,   7.5);
+    addFenceRun(  6.2,   7.5,  13.5,   7.5);
+    addFenceRun(-12.5,   7.5,  -6.2,   7.5);
+
+    // Полоса препятствий из брёвен на выезде из базы (Z = 12..23)
+    function createLogObstacle(x, z, radius, length, rotY = 0, yExtra = 0) {
+      const y = getTerrainHeight(x, z) + radius * 0.65 + yExtra;
+      const group = new THREE.Group();
+      const cylGeo = new THREE.CylinderGeometry(radius, radius, length, 12);
+      cylGeo.rotateZ(Math.PI / 2);
+      const mesh = new THREE.Mesh(cylGeo, MATERIALS.logBark);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+
+      const capGeo = new THREE.CylinderGeometry(radius * 0.92, radius * 0.92, length + 0.01, 12);
+      capGeo.rotateZ(Math.PI / 2);
+      group.add(new THREE.Mesh(capGeo, MATERIALS.logCut));
+
+      group.position.set(x, y, z);
+      group.rotation.y = rotY;
+      scene.add(group);
+
+      const body = new CANNON.Body({ mass: 0, material: defaultPhysMat });
+      const shape = new CANNON.Cylinder(radius, radius, length, 10);
+      const q = new CANNON.Quaternion();
+      q.setFromEuler(0, 0, Math.PI / 2);
+      body.addShape(shape, new CANNON.Vec3(), q);
+      body.position.set(x, y, z);
+      body.quaternion.setFromEuler(0, rotY, 0);
+      world.addBody(body);
+    }
+
+    createLogObstacle( 1.8, 12.0, 0.22, 4.4,  0.12);
+    createLogObstacle(-1.8, 14.5, 0.24, 4.4, -0.15);
+    createLogObstacle( 0.0, 17.5, 0.25, 6.8,  0.05);
+    createLogObstacle( 2.1, 20.5, 0.23, 4.2, -0.10);
+    createLogObstacle(-2.0, 23.0, 0.25, 4.2,  0.14);
+
+    // --- ЛЕСОПИЛКА / СКЛАД БРЁВЕН (X = 62, Z = 28) ---
+    {
+      const sy = getTerrainHeight(SAWMILL_ZONE.x, SAWMILL_ZONE.z);
+      const sawPad = new THREE.Mesh(new THREE.BoxGeometry(22, 0.14, 18), MATERIALS.garageConcrete);
+      sawPad.position.set(66, sy + 0.02, 28);
+      sawPad.receiveShadow = true;
+      scene.add(sawPad);
+
+      // Ангар лесопилки из чистого и ржавого профнастила
+      addStaticBox(8.0, 4.6, 12.0, 72.5, sy + 2.3, 28.0, MATERIALS.corrugatedCleanWall);
+      addStaticBox(8.8, 0.28, 12.8, 72.5, sy + 4.72, 28.0, MATERIALS.corrugatedWornRoof, 0, 0, -0.05, true, false);
+      // Навес для штабеля брёвен
+      addStaticBox(0.22, 3.8, 0.22, 65.5, sy + 1.9, 20.2, MATERIALS.rustyMetalBeam);
+      addStaticBox(0.22, 3.8, 0.22, 58.5, sy + 1.9, 20.2, MATERIALS.rustyMetalBeam);
+      addStaticBox(8.2, 0.18, 4.2, 62.0, sy + 3.9, 20.2, MATERIALS.corrugatedWornCanopy, 0.06, 0, 0, true, false);
+
+      // Штабель брёвен под навесом
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 4 - row; col++) {
+          createLogObstacle(60.6 + col * 0.48 + row * 0.24, 20.2, 0.22, 3.6, Math.PI / 2, row * 0.42 + 0.06);
+        }
+      }
+
+      // Маркер зоны погрузки на лесопилке
+      const loadZoneMesh = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 8.5), MATERIALS.loadingZone);
+      loadZoneMesh.rotation.x = -Math.PI / 2;
+      loadZoneMesh.position.set(SAWMILL_ZONE.x, sy + 0.11, SAWMILL_ZONE.z);
+      scene.add(loadZoneMesh);
+    }
+
+    // --- ГОРНЫЙ ПОСТ / ПРИЁМКА ЛЕСА НА СОПКЕ (X = -62, Z = 174, Y = 18 м) ---
+    {
+      const ty = getTerrainHeight(HILLTOP_ZONE.x, HILLTOP_ZONE.z);
+      const topPad = new THREE.Mesh(new THREE.BoxGeometry(16, 0.14, 14), MATERIALS.garageConcrete);
+      topPad.position.set(HILLTOP_ZONE.x, ty + 0.02, HILLTOP_ZONE.z);
+      topPad.receiveShadow = true;
+      scene.add(topPad);
+
+      // Бытовка из ржавого профнастила и металлический навес на вершине
+      addStaticBox(5.2, 2.8, 3.2, HILLTOP_ZONE.x - 6.8, ty + 1.4, HILLTOP_ZONE.z + 4.8, MATERIALS.corrugatedCleanWall, 0, 0.35, 0);
+      addStaticBox(5.6, 0.2, 3.6, HILLTOP_ZONE.x - 6.8, ty + 2.9, HILLTOP_ZONE.z + 4.8, MATERIALS.corrugatedWornRoof, 0, 0.35, 0, true, false);
+
+      const topMarker = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 8.5), MATERIALS.loadingZone);
+      topMarker.rotation.x = -Math.PI / 2;
+      topMarker.position.set(HILLTOP_ZONE.x, ty + 0.11, HILLTOP_ZONE.z);
+      scene.add(topMarker);
+    }
+
+    // --- ЛИНИЯ ЭЛЕКТРОПЕРЕДАЧ ОТ ГАРАЖА ЧЕРЕЗ ВСЮ ДЕРЕВНЮ (InstancedMesh для столбов) ---
+    const powerPoleCoords = [
+      [8.2, 10], [8.2, 34], [8.2, 58], [15, 82],
+      [35, 108], [66, 126], [102, 130], [138, 118], [156, 86], [148, 44]
+    ];
+
+    function buildPowerLines() {
+      const poleGeo = new THREE.CylinderGeometry(0.14, 0.21, 8.4, 7);
+      const armGeo = new THREE.BoxGeometry(1.9, 0.14, 0.14);
+      const poleInst = new THREE.InstancedMesh(poleGeo, MATERIALS.powerPole, powerPoleCoords.length);
+      const armInst = new THREE.InstancedMesh(armGeo, MATERIALS.rustyMetalBeam, powerPoleCoords.length);
+      poleInst.castShadow = true;
+      poleInst.receiveShadow = true;
+      armInst.castShadow = true;
+
+      const dummy = new THREE.Object3D();
+      const topPts = [];
+
+      powerPoleCoords.forEach(([px, pz], idx) => {
+        const py = getTerrainHeight(px, pz);
+        let rotY = 0;
+        if (idx < powerPoleCoords.length - 1) {
+          rotY = Math.atan2(powerPoleCoords[idx + 1][0] - px, powerPoleCoords[idx + 1][1] - pz);
+        }
+        dummy.position.set(px, py + 4.1, pz);
+        dummy.rotation.set(0, rotY, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        poleInst.setMatrixAt(idx, dummy.matrix);
+
+        dummy.position.set(px, py + 7.5, pz);
+        dummy.updateMatrix();
+        armInst.setMatrixAt(idx, dummy.matrix);
+
+        topPts.push({ x: px, y: py + 7.58, z: pz, rotY });
+        spatialObstacles.push({ x: px, y: py, z: pz, radius: 0.24, height: 8.2, kind: 'cylinder' });
+      });
+
+      poleInst.instanceMatrix.needsUpdate = true;
+      armInst.instanceMatrix.needsUpdate = true;
+      scene.add(poleInst);
+      scene.add(armInst);
+
+      // Провода с естественным провисанием
+      for (let i = 0; i < topPts.length - 1; i++) {
+        const p1 = topPts[i];
+        const p2 = topPts[i + 1];
+        [-0.75, 0.75].forEach((side) => {
+          const pts = [];
+          const segs = 8;
+          const ox1 = Math.cos(p1.rotY) * side;
+          const oz1 = -Math.sin(p1.rotY) * side;
+          const ox2 = Math.cos(p2.rotY) * side;
+          const oz2 = -Math.sin(p2.rotY) * side;
+          for (let s = 0; s <= segs; s++) {
+            const t = s / segs;
+            const wx = (p1.x + ox1) + ((p2.x + ox2) - (p1.x + ox1)) * t;
+            const wz = (p1.z + oz1) + ((p2.z + oz2) - (p1.z + oz1)) * t;
+            const wy = p1.y + (p2.y - p1.y) * t - Math.sin(t * Math.PI) * 0.75;
+            pts.push(new THREE.Vector3(wx, wy, wz));
+          }
+          scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), MATERIALS.powerWire));
+        });
+      }
+    }
+    buildPowerLines();
+
+    // =========================================================================
+    // 7. ГРУЗОВИК ГАЗ-66 (ФИЗИКА + ФОЛЛБЭК + ИНТЕГРАЦИЯ models/gaz_66.glb)
+    // =========================================================================
+    const GARAGE_TRUCK_POS = new CANNON.Vec3(0.5, 1.18, -6.2);
+
+    const chassisBody = new CANNON.Body({
+      mass: 0,
+      type: CANNON.Body.STATIC,
+      material: defaultPhysMat,
+      linearDamping: 0.06,
+      angularDamping: 0.28
+    });
+    chassisBody.allowSleep = false;
+
+    chassisBody.addShape(new CANNON.Box(new CANNON.Vec3(0.95, 0.35, 2.35)), new CANNON.Vec3(0, -0.05, 0));
+    chassisBody.addShape(new CANNON.Box(new CANNON.Vec3(0.98, 0.65, 0.72)), new CANNON.Vec3(0, 0.90, 1.55));
+    chassisBody.addShape(new CANNON.Box(new CANNON.Vec3(1.05, 0.08, 1.55)), new CANNON.Vec3(0, 0.28, -0.82));
+    chassisBody.addShape(new CANNON.Box(new CANNON.Vec3(0.08, 0.32, 1.55)), new CANNON.Vec3(1.05, 0.62, -0.82));
+    chassisBody.addShape(new CANNON.Box(new CANNON.Vec3(0.08, 0.32, 1.55)), new CANNON.Vec3(-1.05, 0.62, -0.82));
+    chassisBody.addShape(new CANNON.Box(new CANNON.Vec3(1.05, 0.32, 0.08)), new CANNON.Vec3(0, 0.62, -2.35));
+
+    chassisBody.position.copy(GARAGE_TRUCK_POS);
+    world.addBody(chassisBody);
+
+    const truckGroup = new THREE.Group();
+    truckGroup.position.copy(GARAGE_TRUCK_POS);
+    scene.add(truckGroup);
+
+    // Группа для процедурного фоллбэк-кузова (скрывается сразу после загрузки models/gaz_66.glb)
+    const fallbackTruckVisual = new THREE.Group();
+    truckGroup.add(fallbackTruckVisual);
+
+    function addFallbackPart(w, h, d, x, y, z, mat, rx = 0, ry = 0, rz = 0) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      fallbackTruckVisual.add(m);
+      return m;
+    }
+
+    addFallbackPart(0.85, 0.22, 4.75, 0, -0.12, 0, MATERIALS.truckChassis);
+    addFallbackPart(2.15, 0.24, 0.18, 0, -0.1, 2.42, MATERIALS.truckChassis);
+    addFallbackPart(1.96, 0.16, 0.12, 0, 0.08, -2.36, MATERIALS.truckChassis);
+    addFallbackPart(2.06, 0.72, 1.52, 0, 0.45, 1.60, MATERIALS.truckCab);
+    addFallbackPart(2.06, 0.16, 1.48, 0, 1.66, 1.56, MATERIALS.truckCab);
+    addFallbackPart(2.10, 0.06, 0.22, 0, 1.62, 2.34, MATERIALS.truckCabDark, 0.18, 0, 0);
+    addFallbackPart(0.14, 0.78, 1.45, 0.96, 1.20, 1.56, MATERIALS.truckCab);
+    addFallbackPart(0.14, 0.78, 1.45, -0.96, 1.20, 1.56, MATERIALS.truckCab);
+    addFallbackPart(2.04, 0.78, 0.14, 0, 1.20, 0.88, MATERIALS.truckCab);
+    addFallbackPart(1.82, 0.72, 0.05, 0, 1.22, 2.29, MATERIALS.truckGlass, -0.10, 0, 0);
+    addFallbackPart(1.15, 0.42, 0.08, 0, 0.42, 2.37, MATERIALS.truckCabDark);
+    addFallbackPart(1.86, 0.36, 0.42, 0, 0.68, 2.08, MATERIALS.truckCabDark);
+    addFallbackPart(2.16, 0.12, 3.14, 0, 0.26, -0.82, MATERIALS.truckBedWood);
+    addFallbackPart(0.10, 0.58, 3.14, 1.06, 0.60, -0.82, MATERIALS.truckBedWood);
+    addFallbackPart(0.10, 0.58, 3.14, -1.06, 0.60, -0.82, MATERIALS.truckBedWood);
+    addFallbackPart(2.16, 0.58, 0.10, 0, 0.60, -2.36, MATERIALS.truckBedWood);
+    addFallbackPart(2.16, 0.72, 0.10, 0, 0.68, 0.72, MATERIALS.truckBedWood);
+    addFallbackPart(0.48, 0.42, 0.75, -0.82, -0.04, 0.25, MATERIALS.truckChassis);
+
+    // Руль (остаётся рабочим в виде от 1-го лица)
+    const steeringPivot = new THREE.Group();
+    steeringPivot.position.set(0.48, 1.04, 1.94);
+    steeringPivot.rotation.x = -0.52;
+    truckGroup.add(steeringPivot);
+    steeringPivot.add(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.028, 10, 24), MATERIALS.steeringWheel));
+    steeringPivot.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.035, 0.025), MATERIALS.steeringWheel));
+
+    // Передние фары + SpotLight + конусы света
+    const headlightBeams = [];
+    [-0.74, 0.74].forEach((hx) => {
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 12), MATERIALS.truckHeadlight);
+      lens.rotation.x = Math.PI / 2;
+      lens.position.set(hx, 0.42, 2.38);
+      fallbackTruckVisual.add(lens);
+
+      const coneGeo = new THREE.ConeGeometry(1.15, 7.6, 14, 1, true);
+      coneGeo.translate(0, -3.8, 0);
+      coneGeo.rotateX(-Math.PI / 2);
+      const beam = new THREE.Mesh(coneGeo, MATERIALS.truckHeadlightBeam);
+      beam.position.set(hx, 0.42, 2.40);
+      beam.rotation.x = 0.07;
+      beam.visible = false;
+      truckGroup.add(beam);
+      headlightBeams.push(beam);
+    });
+
+    const headlightSpot = new THREE.SpotLight(0xfff1c4, 0, 38, Math.PI / 4.2, 0.55, 1.3);
+    headlightSpot.position.set(0, 0.55, 2.42);
+    const headlightTarget = new THREE.Object3D();
+    headlightTarget.position.set(0, -0.65, 16.0);
+    truckGroup.add(headlightTarget);
+    headlightSpot.target = headlightTarget;
+    truckGroup.add(headlightSpot);
+
+    // Стоп-сигналы
+    [-0.78, 0.78].forEach((tx) => {
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.04), MATERIALS.truckTailLight);
+      lamp.position.set(tx, 0.08, -2.44);
+      fallbackTruckVisual.add(lamp);
+    });
+    const brakeGlowLight = new THREE.PointLight(0xff1e1e, 0, 5.0, 1.6);
+    brakeGlowLight.position.set(0, 0.14, -2.75);
+    truckGroup.add(brakeGlowLight);
+
+    function updateTruckLights(isEngineOn, isBraking) {
+      MATERIALS.truckHeadlight.emissiveIntensity = isEngineOn ? 2.4 : 0.18;
+      headlightSpot.intensity = isEngineOn ? 10.0 : 0.0;
+      for (const beam of headlightBeams) beam.visible = isEngineOn;
+      if (isBraking) {
+        MATERIALS.truckTailLight.emissiveIntensity = 3.2;
+        brakeGlowLight.intensity = 2.6;
+      } else if (isEngineOn) {
+        MATERIALS.truckTailLight.emissiveIntensity = 0.45;
+        brakeGlowLight.intensity = 0.25;
+      } else {
+        MATERIALS.truckTailLight.emissiveIntensity = 0.10;
+        brakeGlowLight.intensity = 0.0;
+      }
+    }
+
+    // Домкраты под рамой в Фазе 1
+    const jackStandsGroup = new THREE.Group();
+    scene.add(jackStandsGroup);
+    const jackStandBodies = [];
+    [
+      [0.85, 0.44, -4.65], [-0.85, 0.44, -4.65],
+      [0.85, 0.44, -7.70], [-0.85, 0.44, -7.70]
+    ].forEach(([jx, jy, jz]) => {
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.88, 8), MATERIALS.jackStand);
+      stand.position.set(jx, jy, jz);
+      stand.castShadow = true;
+      jackStandsGroup.add(stand);
+
+      const jBody = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: defaultPhysMat });
+      jBody.addShape(new CANNON.Cylinder(0.14, 0.24, 0.88, 8));
+      jBody.position.set(jx, jy, jz);
+      world.addBody(jBody);
+      jackStandBodies.push(jBody);
+    });
+
+    function removeJackStands() {
+      jackStandsGroup.visible = false;
+      while (jackStandBodies.length > 0) {
+        world.removeBody(jackStandBodies.pop());
+      }
+    }
+
+    // RaycastVehicle
+    const vehicle = new CANNON.RaycastVehicle({
+      chassisBody,
+      indexRightAxis: 0,
+      indexUpAxis: 1,
+      indexForwardAxis: 2
+    });
+
+    const wheelOptions = {
+      radius: 0.52,
+      directionLocal: new CANNON.Vec3(0, -1, 0),
+      suspensionStiffness: 24,
+      suspensionRestLength: 0.45,
+      frictionSlip: 2.5,
+      dampingRelaxation: 2.4,
+      dampingCompression: 3.9,
+      maxSuspensionForce: 145000,
+      rollInfluence: 0.16,
+      axleLocal: new CANNON.Vec3(1, 0, 0),
+      chassisConnectionPointLocal: new CANNON.Vec3(0, 0, 0),
+      maxSuspensionTravel: 0.38,
+      customSlidingRotationalSpeed: -30,
+      useCustomSlidingRotationalSpeed: true
+    };
+
+    const wheelCoords = [
+      new CANNON.Vec3( 0.96, -0.14,  1.56), // 0: Переднее левое (LP)
+      new CANNON.Vec3(-0.96, -0.14,  1.56), // 1: Переднее правое (PP)
+      new CANNON.Vec3( 0.96, -0.14, -1.52), // 2: Заднее левое (LZ)
+      new CANNON.Vec3(-0.96, -0.14, -1.52)  // 3: Заднее правое (PZ)
+    ];
+
+    wheelCoords.forEach((pos) => {
+      wheelOptions.chassisConnectionPointLocal.copy(pos);
+      vehicle.addWheel(wheelOptions);
+    });
+    vehicle.addToWorld(world);
+
+    function createFallbackWheelMesh() {
+      const group = new THREE.Group();
+      const tireGeo = new THREE.CylinderGeometry(0.52, 0.52, 0.34, 18);
+      tireGeo.rotateZ(Math.PI / 2);
+      const tire = new THREE.Mesh(tireGeo, MATERIALS.tireRubber);
+      tire.castShadow = true;
+      tire.receiveShadow = true;
+      group.add(tire);
+
+      const rimGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.36, 12);
+      rimGeo.rotateZ(Math.PI / 2);
+      group.add(new THREE.Mesh(rimGeo, MATERIALS.wheelRim));
+
+      for (let i = 0; i < 8; i++) {
+        const lug = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.08), MATERIALS.tireRubber);
+        const angle = (i / 8) * Math.PI * 2;
+        lug.position.set(0, Math.cos(angle) * 0.52, Math.sin(angle) * 0.52);
+        lug.rotation.x = -angle;
+        group.add(lug);
+      }
+      return group;
+    }
+
+    const wheelMeshes = [];
+    for (let i = 0; i < 4; i++) {
+      const holder = new THREE.Group();
+      holder.add(createFallbackWheelMesh());
+      scene.add(holder);
+      wheelMeshes.push(holder);
+    }
+    wheelMeshes[0].visible = false;
+
+    function syncStaticWheelPositions() {
+      for (let i = 0; i < 4; i++) {
+        const wc = wheelCoords[i];
+        wheelMeshes[i].position.set(
+          GARAGE_TRUCK_POS.x + wc.x,
+          GARAGE_TRUCK_POS.y + wc.y - 0.34,
+          GARAGE_TRUCK_POS.z + wc.z
+        );
+        wheelMeshes[i].rotation.set(0, 0, 0);
+      }
+    }
+    syncStaticWheelPositions();
+
+    // Узлы анимируемой трансмиссии из models/gaz_66.glb (мосты osP/osZ и карданы kordan00-02)
+    const gazAnimRig = {
+      loaded: false,
+      osP: null,
+      osPBasePos: null,
+      osPBaseQuat: null,
+      osZ: null,
+      osZBasePos: null,
+      osZBaseQuat: null,
+      kordans: [] // { node, axis: 'x'|'y'|'z' }
+    };
+
+    // --- ИНТЕРАКТИВНЫЕ ДЕТАЛИ НА ВЕРСТАКЕ И СЛОТЫ ---
+    function createFallbackBatteryMesh() {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.22), MATERIALS.batteryCase);
+      body.castShadow = true;
+      g.add(body);
+      const plus = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.06, 8), MATERIALS.batteryTerminalRed);
+      plus.position.set(0.11, 0.14, 0);
+      g.add(plus);
+      const minus = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.06, 8), MATERIALS.rustyMetalBeam);
+      minus.position.set(-0.11, 0.14, 0);
+      g.add(minus);
+      return g;
+    }
+
+    function createFallbackJerrycanMesh() {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.44, 0.32), MATERIALS.jerrycanRed);
+      body.castShadow = true;
+      g.add(body);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.07, 8), MATERIALS.rustyMetalBeam);
+      cap.position.set(0, 0.24, 0.09);
+      cap.rotation.x = 0.35;
+      g.add(cap);
+      return g;
+    }
+
+    // Установленный аккумулятор на раме грузовика (внутренний контейнер заменится GLB-мешем)
+    const installedBatteryMesh = new THREE.Group();
+    installedBatteryMesh.add(createFallbackBatteryMesh());
+    installedBatteryMesh.position.set(0.88, -0.02, 0.42);
+    installedBatteryMesh.visible = false;
+    truckGroup.add(installedBatteryMesh);
+
+    function createPickupContainer(initialVisual) {
+      const root = new THREE.Group();
+      const visualHolder = new THREE.Group();
+      visualHolder.add(initialVisual);
+      root.add(visualHolder);
+      root.userData.visualHolder = visualHolder;
+      return root;
+    }
+
+    function replaceVisualHolder(holder, newObj) {
+      while (holder.children.length > 0) holder.remove(holder.children[0]);
+      holder.add(newObj);
+    }
+
+    const pickupItems = {
+      battery: {
+        id: 'battery',
+        name: 'Аккумулятор',
+        actionLabel: 'УСТАНОВИТЬ АККУМУЛЯТОР',
+        mesh: createPickupContainer(createFallbackBatteryMesh()),
+        benchPos: new THREE.Vector3(-3.8, 1.09, -7.1),
+        installed: false
+      },
+      wheel: {
+        id: 'wheel',
+        name: 'Переднее колесо',
+        actionLabel: 'УСТАНОВИТЬ КОЛЕСО',
+        mesh: createPickupContainer(createFallbackWheelMesh()),
+        benchPos: new THREE.Vector3(-3.8, 1.15, -5.9),
+        installed: false
+      },
+      fuel: {
+        id: 'fuel',
+        name: 'Канистра с соляркой',
+        actionLabel: 'ЗАЛИТЬ СОЛЯРКУ',
+        mesh: createPickupContainer(createFallbackJerrycanMesh()),
+        benchPos: new THREE.Vector3(-3.8, 1.19, -4.7),
+        installed: false
+      }
+    };
+
+    Object.values(pickupItems).forEach((item) => {
+      item.mesh.position.copy(item.benchPos);
+      if (item.id === 'wheel') item.mesh.rotation.z = Math.PI / 2;
+      scene.add(item.mesh);
+
+      const hitBox = new THREE.Mesh(
+        new THREE.SphereGeometry(0.56, 8, 8),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitBox.userData = { interactType: 'pickup', itemId: item.id };
+      item.mesh.add(hitBox);
+      item.hitBox = hitBox;
+    });
+
+    const slotMeshes = {
+      battery: new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.32, 0.30), MATERIALS.slotGhost),
+      wheel: (() => {
+        const g = new THREE.CylinderGeometry(0.54, 0.54, 0.38, 18);
+        g.rotateZ(Math.PI / 2);
+        return new THREE.Mesh(g, MATERIALS.slotGhost);
+      })(),
+      fuel: new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.45, 14), MATERIALS.slotGhost)
+    };
+
+    slotMeshes.battery.position.set(GARAGE_TRUCK_POS.x + 0.92, GARAGE_TRUCK_POS.y - 0.02, GARAGE_TRUCK_POS.z + 0.42);
+    slotMeshes.wheel.position.set(GARAGE_TRUCK_POS.x + 0.96, GARAGE_TRUCK_POS.y - 0.48, GARAGE_TRUCK_POS.z + 1.56);
+    slotMeshes.fuel.position.set(GARAGE_TRUCK_POS.x - 0.95, GARAGE_TRUCK_POS.y + 0.05, GARAGE_TRUCK_POS.z + 0.25);
+
+    Object.entries(slotMeshes).forEach(([slotId, mesh]) => {
+      mesh.visible = false;
+      mesh.userData = { interactType: 'slot', itemId: slotId };
+      scene.add(mesh);
+    });
+
+    const cabDoorHitbox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.6, 1.5, 1.4),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    cabDoorHitbox.userData = { interactType: 'door' };
+    cabDoorHitbox.position.set(1.08, 0.90, 1.55);
+    truckGroup.add(cabDoorHitbox);
+
+    // =========================================================================
+    // 8. ЗАГРУЗКА GLB-АССЕТОВ (ПАКЕТ №1) И INSTANCEDMESH НАПОЛНЕНИЕ МИРА 500x500 М
+    // =========================================================================
+    const gltfLoader = new GLTFLoader();
+    const loadStatusEl = document.getElementById('load-status');
+    const loadBarFillEl = document.getElementById('load-bar-fill');
+
+    // Универсальный экстрактор прототипа (объединяет матрицы вложенных мешей, ставит пивот в низ-центр)
+    function extractPrototypeFromNode(rootNode, targetHeight = null, options = {}) {
+      rootNode.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(rootNode);
+      if (box.isEmpty()) return null;
+
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const scaleFactor = targetHeight ? (targetHeight / Math.max(size.y, 0.001)) : (options.scale || 1.0);
+
+      const parts = [];
+      rootNode.traverse((child) => {
+        if (!child.isMesh || !child.geometry) return;
+        const g = child.geometry.clone();
+        g.applyMatrix4(child.matrixWorld);
+        g.translate(-center.x, -box.min.y, -center.z);
+        if (scaleFactor !== 1.0) g.scale(scaleFactor, scaleFactor, scaleFactor);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        g.computeBoundingSphere();
+
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        const processedMats = mats.map((m) => {
+          if (!m) return MATERIALS.rustyMetalBeam;
+          const mat = m.clone();
+          if (options.isFoliage) {
+            // Строго Alpha Test / Cutout (alphaTest: 0.5, DoubleSide) вместо дорогой полупрозрачности
+            const hasAlpha = mat.transparent || mat.alphaTest > 0 || !!mat.alphaMap ||
+              /leaf|needle|pine|foliage|branch|twig|хво/i.test((mat.name || '') + ' ' + (child.name || '')) ||
+              !!mat.map;
+            if (hasAlpha) {
+              mat.alphaTest = 0.5;
+              mat.transparent = false;
+              mat.side = THREE.DoubleSide;
+              mat.depthWrite = true;
+            }
+          }
+          mat.needsUpdate = true;
+          return mat;
+        });
+
+        parts.push({
+          geometry: g,
+          material: Array.isArray(child.material) ? processedMats : processedMats[0]
+        });
+      });
+
+      if (parts.length === 0) return null;
+      return {
+        parts,
+        width: size.x * scaleFactor,
+        height: size.y * scaleFactor,
+        depth: size.z * scaleFactor
+      };
+    }
+
+    // Создаёт InstancedMesh для всех саб-мешей одного прототипа
+    function spawnInstancedPrototype(proto, transforms, castShadow = true, receiveShadow = true) {
+      if (!proto || transforms.length === 0) return [];
+      const dummy = new THREE.Object3D();
+      const meshes = [];
+      for (const part of proto.parts) {
+        const inst = new THREE.InstancedMesh(part.geometry, part.material, transforms.length);
+        for (let i = 0; i < transforms.length; i++) {
+          const t = transforms[i];
+          dummy.position.set(t.x, t.y, t.z);
+          dummy.rotation.set(t.rx || 0, t.ry || 0, t.rz || 0);
+          dummy.scale.set(t.sx || t.s || 1, t.sy || t.s || 1, t.sz || t.s || 1);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        inst.castShadow = castShadow;
+        inst.receiveShadow = receiveShadow;
+        inst.computeBoundingSphere();
+        scene.add(inst);
+        meshes.push(inst);
+      }
+      return meshes;
+    }
+
+    // Точки деревни Сосновка вдоль дороги (12 домов: 6 old_house + 6 дом СССР/СНГ)
+    const VILLAGE_HOUSES = [
+      // Старые деревянные дома (type: 0 -> models/old_house.glb)
+      { type: 0, x: 20,  z: 128, rotY:  2.75, scale: 1.00 },
+      { type: 0, x: 56,  z: 115, rotY: -0.25, scale: 0.96 },
+      { type: 0, x: 88,  z: 156, rotY:  3.05, scale: 1.05 },
+      { type: 0, x: 128, z: 109, rotY: -0.55, scale: 0.98 },
+      { type: 0, x: 145, z: 144, rotY:  2.45, scale: 1.02 },
+      { type: 0, x: 164, z: 108, rotY: -1.85, scale: 0.95 },
+      // Дома СССР/СНГ (type: 1 -> models/8223612f374f4b03ac3feffacba9e8e9.glb)
+      { type: 1, x: 40,  z: 100, rotY: -0.45, scale: 1.00 },
+      { type: 1, x: 46,  z: 146, rotY:  2.65, scale: 1.04 },
+      { type: 1, x: 78,  z: 118, rotY: -0.10, scale: 0.98 },
+      { type: 1, x: 114, z: 158, rotY:  3.25, scale: 1.02 },
+      { type: 1, x: 132, z: 152, rotY:  2.70, scale: 0.96 },
+      { type: 1, x: 104, z: 117, rotY: -0.15, scale: 1.03 }
+    ];
+
+    // Деревенские заборы и дрова вдоль улицы Сосновка
+    function buildVillageYards() {
+      addFenceRun(15, 118, 32, 127, false);
+      addFenceRun(42, 134, 62, 144, false);
+      addFenceRun(72, 145, 96, 147, false);
+      addFenceRun(104, 147, 128, 144, false);
+      addFenceRun(48, 124, 72, 127, false);
+      addFenceRun(82, 127, 110, 128, false);
+
+      // Небольшие поленницы брёвен у деревенских домов
+      const stacks = [
+        [27, 125, 0.4], [52, 118, 1.3], [94, 151, 0.1],
+        [120, 114, 1.1], [139, 139, 0.7]
+      ];
+      stacks.forEach(([sx, sz, rot]) => {
+        createLogObstacle(sx, sz, 0.16, 2.2, rot, 0.02);
+        createLogObstacle(sx + 0.3, sz + 0.2, 0.16, 2.2, rot, 0.02);
+      });
+    }
+    buildVillageYards();
+
+    // Точки расстановки ржавых бочек (гараж, навес, деревня, лесопилка, сопка)
+    const BARREL_PLACEMENTS = [
+      // Стартовая база / гараж (внутри и под навесом)
+      { x: 4.1, z: -11.8 }, { x: 4.1, z: -10.9 }, { x: 3.3, z: -11.6 },
+      { x: -4.2, z: -10.2 }, { x: -4.1, z: -9.3 },
+      { x: 6.2, z: -9.2 }, { x: 6.3, z: -8.3 }, { x: 7.0, z: -8.7 },
+      { x: 9.4, z: -4.2 }, { x: 9.2, z: -3.3 },
+      { x: -7.5, z: -2.0 }, { x: -8.3, z: -2.4 },
+      { x: 8.8, z: 4.8 }, { x: 9.6, z: 5.1 },
+      // Лесопилка (62, 28)
+      { x: 66.8, z: 24.5 }, { x: 67.5, z: 25.1 }, { x: 67.1, z: 23.6 },
+      { x: 66.8, z: 32.5 }, { x: 67.6, z: 33.1 },
+      { x: 57.6, z: 21.8 }, { x: 58.3, z: 21.3 },
+      // Горный пост на сопке (-62, 174)
+      { x: -65.2, z: 177.2 }, { x: -64.4, z: 177.6 }, { x: -57.2, z: 178.4 },
+      { x: -56.5, z: 177.8 },
+      // Дворы деревни Сосновка
+      { x: 24.5, z: 122.0 }, { x: 25.3, z: 122.4 },
+      { x: 44.5, z: 105.2 }, { x: 52.0, z: 120.5 }, { x: 52.8, z: 120.1 },
+      { x: 50.5, z: 141.0 }, { x: 74.2, z: 122.8 }, { x: 75.0, z: 122.4 },
+      { x: 84.5, z: 149.5 }, { x: 100.0, z: 122.2 }, { x: 108.5, z: 151.0 },
+      { x: 124.2, z: 114.8 }, { x: 138.0, z: 141.5 }, { x: 156.5, z: 111.5 },
+      // Ориентиры вдоль лесного кольца
+      { x: -146.0, z: 38.0 }, { x: -145.3, z: 38.6 },
+      { x: 2.0, z: -135.0 }, { x: 2.8, z: -135.4 }
+    ];
+
+    function isAreaClearForNature(x, z, minRoadDist = 9.5) {
+      if (Math.abs(x) > 236 || Math.abs(z) > 236) return false;
+      // Стартовая база и двор гаража
+      if (x > -18 && x < 19 && z > -22 && z < 14) return false;
+      // Дорожная сеть
+      if (getMinRoadDistance(x, z) < minRoadDist) return false;
+      // Лесопилка и вершина сопки
+      if (Math.hypot(x - SAWMILL_ZONE.x, z - SAWMILL_ZONE.z) < 20) return false;
+      if (Math.hypot(x - HILLTOP_ZONE.x, z - HILLTOP_ZONE.z) < 16) return false;
+      // Деревенские дома и дворы
+      for (let i = 0; i < VILLAGE_HOUSES.length; i++) {
+        if (Math.hypot(x - VILLAGE_HOUSES[i].x, z - VILLAGE_HOUSES[i].z) < 13.5) return false;
+      }
+      // Грязевые ямы
+      if (isPointInMud(x, z)) return false;
+      return true;
+    }
+
+    // Генерация координат леса (620 хвойных деревьев) и камней (220 штук) по карте 500x500 м
+    const rng = createRng(662026);
+    const treePlacements = [];
+    const rockPlacements = [];
+
+    for (let attempt = 0; attempt < 3400 && treePlacements.length < 620; attempt++) {
+      const tx = (rng() * 2 - 1) * 234;
+      const tz = (rng() * 2 - 1) * 234;
+      if (!isAreaClearForNature(tx, tz, 9.2)) continue;
+
+      // Разреживаем немного рядом с деревней, уплотняем в тайге и на склонах
+      const dVil = distToSegment(tx, tz, 28, 112, 148, 122);
+      if (dVil < 32 && rng() < 0.55) continue;
+
+      let tooClose = false;
+      for (let j = Math.max(0, treePlacements.length - 45); j < treePlacements.length; j++) {
+        if (Math.hypot(tx - treePlacements[j].x, tz - treePlacements[j].z) < 5.4) {
+          tooClose = true;
+          break;
+        }
+      }
+      if (tooClose) continue;
+
+      const ty = getTerrainHeight(tx, tz) - 0.15;
+      const scale = 0.78 + rng() * 0.62;
+      treePlacements.push({
+        x: tx, y: ty, z: tz,
+        ry: rng() * Math.PI * 2,
+        s: scale,
+        variant: Math.floor(rng() * 8)
+      });
+    }
+
+    for (let attempt = 0; attempt < 1200 && rockPlacements.length < 220; attempt++) {
+      const rx = (rng() * 2 - 1) * 230;
+      const rz = (rng() * 2 - 1) * 230;
+      // Камни допускаются ближе к обочинам дорог для красоты
+      if (!isAreaClearForNature(rx, rz, 6.2)) continue;
+      const ry = getTerrainHeight(rx, rz) - 0.12;
+      const scale = 0.55 + rng() * 1.15;
+      rockPlacements.push({
+        x: rx, y: ry, z: rz,
+        rx: (rng() - 0.5) * 0.25,
+        ry: rng() * Math.PI * 2,
+        rz: (rng() - 0.5) * 0.25,
+        s: scale,
+        variant: Math.floor(rng() * 6)
+      });
+    }
+
+    // Регистрация коллайдеров деревьев, крупных камней и бочек в пространственном пуле
+    treePlacements.forEach((t) => {
+      spatialObstacles.push({ x: t.x, y: t.y, z: t.z, radius: 0.34 * t.s, height: 6.0, kind: 'cylinder' });
+    });
+    rockPlacements.forEach((r) => {
+      if (r.s > 0.85) {
+        spatialObstacles.push({ x: r.x, y: r.y, z: r.z, radius: 0.72 * r.s, height: 1.5, kind: 'sphere' });
+      }
+    });
+    BARREL_PLACEMENTS.forEach((b) => {
+      const by = getTerrainHeight(b.x, b.z);
+      spatialObstacles.push({ x: b.x, y: by, z: b.z, radius: 0.33, height: 0.95, kind: 'cylinder' });
+    });
+
+    // Фоллбэк-генератор (сработает только если GLB-файл не найден на сервере)
+    function spawnFallbackForestAndProps(missingFlags) {
+      if (missingFlags.pine) {
+        const trunkGeo = new THREE.CylinderGeometry(0.16, 0.28, 2.5, 6);
+        trunkGeo.translate(0, 1.25, 0);
+        const coneGeo = new THREE.ConeGeometry(2.1, 6.5, 7);
+        coneGeo.translate(0, 5.2, 0);
+        const pineProto = {
+          parts: [
+            { geometry: trunkGeo, material: MATERIALS.logBark },
+            { geometry: coneGeo, material: new THREE.MeshStandardMaterial({ color: 0x355832, roughness: 0.9 }) }
+          ]
+        };
+        spawnInstancedPrototype(pineProto, treePlacements, true, true);
+
+        const rockGeo = new THREE.DodecahedronGeometry(0.85, 0);
+        rockGeo.translate(0, 0.5, 0);
+        const rockProto = {
+          parts: [{ geometry: rockGeo, material: new THREE.MeshStandardMaterial({ color: 0x7b7f82, roughness: 0.92 }) }]
+        };
+        spawnInstancedPrototype(rockProto, rockPlacements, true, true);
+      }
+
+      if (missingFlags.barrel) {
+        const bGeo = new THREE.CylinderGeometry(0.29, 0.29, 0.92, 10);
+        bGeo.translate(0, 0.46, 0);
+        const bTransforms = BARREL_PLACEMENTS.map((b, idx) => ({
+          x: b.x, y: getTerrainHeight(b.x, b.z), z: b.z, ry: idx * 1.1, s: 1
+        }));
+        spawnInstancedPrototype({ parts: [{ geometry: bGeo, material: MATERIALS.rustyMetalTank }] }, bTransforms, true, true);
+      }
+    }
+
+    // Интеграция ГАЗ-66 из models/gaz_66.glb (узлы baza, osP, osZ, LP, PP, LZ, PZ, kordan00-02)
+    function mountGaz66GLB(gltf) {
+      const rawScene = gltf.scene;
+      rawScene.updateMatrixWorld(true);
+
+      const findNode = (exactName, regex) => {
+        let found = null;
+        rawScene.traverse((obj) => {
+          if (found) return;
+          if (obj.name === exactName) found = obj;
+        });
+        if (!found && regex) {
+          rawScene.traverse((obj) => {
+            if (found) return;
+            if (regex.test(obj.name)) found = obj;
+          });
+        }
+        return found;
+      };
+
+      const nodeLP = findNode('LP', /^lp$/i);
+      const nodePP = findNode('PP', /^pp$/i);
+      const nodeLZ = findNode('LZ', /^lz$/i);
+      const nodePZ = findNode('PZ', /^pz$/i);
+      const nodeOsP = findNode('osP', /^osp$/i);
+      const nodeOsZ = findNode('osZ', /^osz$/i);
+      const kordanNodes = [];
+      rawScene.traverse((obj) => {
+        if (/^kordan/i.test(obj.name)) kordanNodes.push(obj);
+      });
+
+      const normGroup = new THREE.Group();
+      normGroup.add(rawScene);
+      normGroup.updateMatrixWorld(true);
+
+      const fullBox = new THREE.Box3().setFromObject(rawScene);
+      const fullSize = fullBox.getSize(new THREE.Vector3());
+
+      let scale = 5.1 / Math.max(fullSize.x, fullSize.z, 0.001);
+      let yawToPlusZ = 0;
+
+      const wheelNodes = [nodeLP, nodePP, nodeLZ, nodePZ];
+      const hasAll4Wheels = wheelNodes.every(Boolean);
+
+      if (hasAll4Wheels) {
+        const cLP = new THREE.Box3().setFromObject(nodeLP).getCenter(new THREE.Vector3());
+        const cPP = new THREE.Box3().setFromObject(nodePP).getCenter(new THREE.Vector3());
+        const cLZ = new THREE.Box3().setFromObject(nodeLZ).getCenter(new THREE.Vector3());
+        const cPZ = new THREE.Box3().setFromObject(nodePZ).getCenter(new THREE.Vector3());
+
+        const frontMid = cLP.clone().add(cPP).multiplyScalar(0.5);
+        const rearMid = cLZ.clone().add(cPZ).multiplyScalar(0.5);
+        const fwd = frontMid.clone().sub(rearMid);
+        fwd.y = 0;
+        const rawWheelbase = fwd.length();
+        if (rawWheelbase > 0.01) {
+          scale = 3.08 / rawWheelbase;
+          yawToPlusZ = -Math.atan2(fwd.x, fwd.z);
+        }
+      } else if (fullSize.x > fullSize.z * 1.15) {
+        yawToPlusZ = Math.PI / 2;
+      }
+
+      rawScene.scale.setScalar(scale);
+      rawScene.rotation.y = yawToPlusZ;
+      normGroup.updateMatrixWorld(true);
+
+      // Выравнивание центра ГАЗ-66 по базе колёс RaycastVehicle (0, -0.48, 0.02)
+      const alignedBox = new THREE.Box3().setFromObject(rawScene);
+      const alignedCenter = alignedBox.getCenter(new THREE.Vector3());
+
+      if (hasAll4Wheels) {
+        const wCenters = wheelNodes.map((n) => new THREE.Box3().setFromObject(n).getCenter(new THREE.Vector3()));
+        const avgWheelCenter = new THREE.Vector3();
+        wCenters.forEach((c) => avgWheelCenter.add(c));
+        avgWheelCenter.multiplyScalar(0.25);
+
+        rawScene.position.set(
+          -avgWheelCenter.x,
+          -0.48 - avgWheelCenter.y,
+          0.02 - avgWheelCenter.z
+        );
+        normGroup.updateMatrixWorld(true);
+
+        // Сопоставляем каждое колесо из GLB с ближайшим физическим слотом RaycastVehicle [0..3]
+        const targetRestPositions = wheelCoords.map((wc) => new THREE.Vector3(wc.x, wc.y - 0.34, wc.z));
+        const usedSlots = new Set();
+
+        wheelNodes.forEach((wNode) => {
+          const wBox = new THREE.Box3().setFromObject(wNode);
+          const wCenter = wBox.getCenter(new THREE.Vector3());
+          const wSize = wBox.getSize(new THREE.Vector3());
+          const rawRadius = Math.max(wSize.y, wSize.z) * 0.5;
+          const radiusFix = (rawRadius > 0.15 && rawRadius < 1.2) ? (0.52 / rawRadius) : 1.0;
+
+          let bestSlot = 0;
+          let bestDist = Infinity;
+          for (let s = 0; s < 4; s++) {
+            if (usedSlots.has(s)) continue;
+            const d = wCenter.distanceTo(targetRestPositions[s]);
+            if (d < bestDist) {
+              bestDist = d;
+              bestSlot = s;
+            }
+          }
+          usedSlots.add(bestSlot);
+
+          // Создаём отцентрированную копию колеса для RaycastVehicle
+          const wheelVisual = new THREE.Group();
+          wNode.traverse((child) => {
+            if (!child.isMesh || !child.geometry) return;
+            const g = child.geometry.clone();
+            g.applyMatrix4(child.matrixWorld);
+            g.translate(-wCenter.x, -wCenter.y, -wCenter.z);
+            if (Math.abs(radiusFix - 1.0) > 0.04) g.scale(radiusFix, radiusFix, radiusFix);
+            g.computeBoundingSphere();
+            const m = new THREE.Mesh(g, child.material);
+            m.castShadow = true;
+            m.receiveShadow = true;
+            wheelVisual.add(m);
+          });
+
+          // Прячем исходный узел колеса внутри кузова и подменяем физическое колесо
+          wNode.visible = false;
+          replaceVisualHolder(wheelMeshes[bestSlot], wheelVisual);
+
+          // Если это переднее левое колесо [0], копируем его же на верстак в гараже!
+          if (bestSlot === 0) {
+            const benchWheelClone = wheelVisual.clone(true);
+            replaceVisualHolder(pickupItems.wheel.mesh.userData.visualHolder, benchWheelClone);
+          }
+        });
+      } else {
+        rawScene.position.set(-alignedCenter.x, -1.0 - alignedBox.min.y, -alignedCenter.z);
+        normGroup.updateMatrixWorld(true);
+      }
+
+      // Настройка теней и материалов кузова ГАЗ-66
+      rawScene.traverse((child) => {
+        if (!child.isMesh) return;
+        child.castShadow = true;
+        child.receiveShadow = true;
+      });
+
+      // Сохраняем исходные позиции мостов (osP, osZ) и карданов (kordan00-02) для анимации
+      if (nodeOsP) {
+        gazAnimRig.osP = nodeOsP;
+        gazAnimRig.osPBasePos = nodeOsP.position.clone();
+        gazAnimRig.osPBaseQuat = nodeOsP.quaternion.clone();
+      }
+      if (nodeOsZ) {
+        gazAnimRig.osZ = nodeOsZ;
+        gazAnimRig.osZBasePos = nodeOsZ.position.clone();
+        gazAnimRig.osZBaseQuat = nodeOsZ.quaternion.clone();
+      }
+      kordanNodes.forEach((kn) => {
+        // Проверяем, что пивот кардана близок к его центру (иначе не вращаем, чтобы не улетел)
+        const lb = new THREE.Box3();
+        kn.traverse((c) => {
+          if (c.isMesh && c.geometry) {
+            c.geometry.computeBoundingBox();
+            if (c.geometry.boundingBox) lb.union(c.geometry.boundingBox);
+          }
+        });
+        if (!lb.isEmpty()) {
+          const sz = lb.getSize(new THREE.Vector3());
+          const ctr = lb.getCenter(new THREE.Vector3());
+          const maxDim = Math.max(sz.x, sz.y, sz.z);
+          if (ctr.length() < maxDim * 0.65) {
+            const axis = (sz.z >= sz.x && sz.z >= sz.y) ? 'z' : (sz.x >= sz.y ? 'x' : 'y');
+            gazAnimRig.kordans.push({ node: kn, axis });
+          }
+        }
+      });
+
+      gazAnimRig.loaded = true;
+      fallbackTruckVisual.visible = false;
+      truckGroup.add(normGroup);
+    }
+
+    // Интеграция пака деревьев и камней (models/low_poly_pine_tree.glb) через InstancedMesh
+    function mountPineAndRocksPack(gltf) {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+
+      const treeNodes = [];
+      const rockNodes = [];
+
+      // Ищем узлы верхнего уровня Cylinder.000-009 (деревья) и Icosphere.000-013 (камни), пропуская землю
+      function scanPack(node) {
+        if (/^cylinder/i.test(node.name)) {
+          treeNodes.push(node);
+          return;
+        }
+        if (/^icosphere/i.test(node.name)) {
+          rockNodes.push(node);
+          return;
+        }
+        if (/plane|ground|terrain|floor/i.test(node.name)) {
+          return;
+        }
+        for (const ch of node.children) scanPack(ch);
+      }
+      scanPack(root);
+
+      // Предохранитель, если в GLB другие имена узлов
+      if (treeNodes.length === 0 && rockNodes.length === 0) {
+        root.children.forEach((ch) => {
+          const b = new THREE.Box3().setFromObject(ch);
+          if (b.isEmpty()) return;
+          const sz = b.getSize(new THREE.Vector3());
+          if (sz.y < Math.max(sz.x, sz.z) * 0.25 && Math.max(sz.x, sz.z) > 4) return; // плоскость земли
+          if (sz.y > Math.max(sz.x, sz.z) * 1.05) treeNodes.push(ch);
+          else rockNodes.push(ch);
+        });
+      }
+
+      // Собираем прототипы деревьев с принудительным alphaTest: 0.5 и DoubleSide
+      const treeProtos = [];
+      treeNodes.forEach((tn) => {
+        const b = new THREE.Box3().setFromObject(tn);
+        const rawH = b.getSize(new THREE.Vector3()).y;
+        // Нормализуем высоту хвойных деревьев в диапазон 7.5..12.5 м с сохранением разброса вариантов
+        const targetH = (rawH > 2.5 && rawH < 18) ? rawH * 1.15 : 9.5;
+        const proto = extractPrototypeFromNode(tn, targetH, { isFoliage: true });
+        if (proto) treeProtos.push(proto);
+      });
+
+      const rockProtos = [];
+      rockNodes.forEach((rn) => {
+        const b = new THREE.Box3().setFromObject(rn);
+        const rawH = b.getSize(new THREE.Vector3()).y;
+        const targetH = (rawH > 0.35 && rawH < 3.5) ? rawH : 1.15;
+        const proto = extractPrototypeFromNode(rn, targetH, { isFoliage: false });
+        if (proto) rockProtos.push(proto);
+      });
+
+      // Распределяем 620 деревьев по всем вариантам из пака -> InstancedMesh
+      if (treeProtos.length > 0) {
+        const buckets = treeProtos.map(() => []);
+        treePlacements.forEach((tp) => {
+          buckets[tp.variant % treeProtos.length].push(tp);
+        });
+        buckets.forEach((list, idx) => {
+          spawnInstancedPrototype(treeProtos[idx], list, true, true);
+        });
+      }
+
+      // Распределяем 220 камней по всем вариантам Icosphere -> InstancedMesh
+      if (rockProtos.length > 0) {
+        const rBuckets = rockProtos.map(() => []);
+        rockPlacements.forEach((rp) => {
+          rBuckets[rp.variant % rockProtos.length].push(rp);
+        });
+        rBuckets.forEach((list, idx) => {
+          spawnInstancedPrototype(rockProtos[idx], list, true, true);
+        });
+      }
+
+      return treeProtos.length > 0;
+    }
+
+    // Интеграция деревенских домов через InstancedMesh + простые Box-коллайдеры
+    function mountVillageHouseType(gltf, houseTypeIndex, targetHeight) {
+      const proto = extractPrototypeFromNode(gltf.scene, targetHeight);
+      if (!proto) return;
+
+      const list = VILLAGE_HOUSES.filter((h) => h.type === houseTypeIndex);
+      const transforms = list.map((h) => {
+        const hy = getTerrainHeight(h.x, h.z) - 0.35; // лёгкое заглубление фундамента в склон
+        // Простой физический Box-коллайдер под каждый дом
+        addStaticBoxColliderOnly(
+          proto.width * h.scale * 0.88,
+          proto.height * h.scale,
+          proto.depth * h.scale * 0.88,
+          h.x,
+          hy + (proto.height * h.scale) * 0.5,
+          h.z,
+          h.rotY
+        );
+        return { x: h.x, y: hy, z: h.z, ry: h.rotY, s: h.scale };
+      });
+
+      spawnInstancedPrototype(proto, transforms, true, true);
+    }
+
+    // Интеграция ржавых бочек (models/low_poly_rusty_barrel.glb) через InstancedMesh
+    function mountRustyBarrels(gltf) {
+      const proto = extractPrototypeFromNode(gltf.scene, 0.92);
+      if (!proto) return false;
+
+      const transforms = BARREL_PLACEMENTS.map((b, idx) => ({
+        x: b.x,
+        y: getTerrainHeight(b.x, b.z) - 0.02,
+        z: b.z,
+        ry: (idx * 1.43) % (Math.PI * 2),
+        s: 0.96 + (idx % 3) * 0.04
+      }));
+      spawnInstancedPrototype(proto, transforms, true, true);
+      return true;
+    }
+
+    // Интеграция канистры (models/jerry_can__fuel_canister_-_low_poly.glb)
+    function mountJerryCanGLB(gltf) {
+      const proto = extractPrototypeFromNode(gltf.scene, 0.46);
+      if (!proto) return;
+
+      const makeCan = () => {
+        const g = new THREE.Group();
+        proto.parts.forEach((p) => {
+          const m = new THREE.Mesh(p.geometry, p.material);
+          m.castShadow = true;
+          m.receiveShadow = true;
+          // Сдвигаем вниз на половину высоты, чтобы в руке и на верстаке канистра стояла ровно по центру
+          m.position.y = -0.22;
+          g.add(m);
+        });
+        return g;
+      };
+
+      replaceVisualHolder(pickupItems.fuel.mesh.userData.visualHolder, makeCan());
+
+      // Две запасные декоративные канистры под навесом гаража
+      const spare1 = makeCan();
+      spare1.position.set(7.2, 0.24, -5.5);
+      spare1.rotation.y = 0.7;
+      scene.add(spare1);
+
+      const spare2 = makeCan();
+      spare2.position.set(7.6, 0.24, -5.2);
+      spare2.rotation.y = -0.5;
+      scene.add(spare2);
+    }
+
+    // Интеграция аккумулятора (отделяем чистый Cube.005_CarBatteryA1_0 и ржавый Cube.001_CarBatteryA2_0)
+    function mountCarBatteryGLB(gltf) {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+
+      let cleanMesh = null;
+      let rustedMesh = null;
+
+      root.traverse((obj) => {
+        if (!obj.isMesh) return;
+        if (obj.name === 'Cube.005_CarBatteryA1_0' || (!cleanMesh && /CarBatteryA1|Cube\.005/i.test(obj.name))) {
+          cleanMesh = obj;
+        }
+        if (obj.name === 'Cube.001_CarBatteryA2_0' || (!rustedMesh && /CarBatteryA2|Cube\.001/i.test(obj.name))) {
+          rustedMesh = obj;
+        }
+      });
+
+      function buildCenteredMesh(srcMesh, targetWidth) {
+        if (!srcMesh || !srcMesh.geometry) return null;
+        const g = srcMesh.geometry.clone();
+        g.applyMatrix4(srcMesh.matrixWorld);
+        g.computeBoundingBox();
+        const b = g.boundingBox;
+        const sz = b.getSize(new THREE.Vector3());
+        const ctr = b.getCenter(new THREE.Vector3());
+        g.translate(-ctr.x, -ctr.y, -ctr.z);
+        const maxHorizontal = Math.max(sz.x, sz.z, 0.001);
+        const sc = targetWidth / maxHorizontal;
+        g.scale(sc, sc, sc);
+        g.computeBoundingSphere();
+
+        const mesh = new THREE.Mesh(g, srcMesh.material);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        return mesh;
+      }
+
+      // Чистый рабочий аккумулятор — на верстак и в слот грузовика
+      const cleanVisual = buildCenteredMesh(cleanMesh || rustedMesh, 0.38);
+      if (cleanVisual) {
+        replaceVisualHolder(pickupItems.battery.mesh.userData.visualHolder, cleanVisual);
+        replaceVisualHolder(installedBatteryMesh, cleanVisual.clone());
+      }
+
+      // Старый ржавый аккумулятор — как атмосферный проп на полу гаража у верстака
+      const rustedVisual = buildCenteredMesh(rustedMesh, 0.38);
+      if (rustedVisual) {
+        rustedVisual.position.set(-4.05, 0.16, -3.55);
+        rustedVisual.rotation.y = 0.55;
+        scene.add(rustedVisual);
+      }
+    }
+
+    // Асинхронная загрузка всех 7 GLB-моделей из Пакета №1
+    async function loadAllAssets() {
+      const jobs = [
+        { path: 'models/gaz_66.glb', label: 'ГАЗ-66', handler: mountGaz66GLB, key: 'gaz' },
+        { path: 'models/low_poly_pine_tree.glb', label: 'Хвойный лес и камни', handler: mountPineAndRocksPack, key: 'pine' },
+        { path: 'models/old_house.glb', label: 'Деревянные дома', handler: (g) => mountVillageHouseType(g, 0, 6.2), key: 'oldHouse' },
+        { path: 'models/8223612f374f4b03ac3feffacba9e8e9.glb', label: 'Деревенские дома СССР', handler: (g) => mountVillageHouseType(g, 1, 6.8), key: 'ussrHouse' },
+        { path: 'models/low_poly_rusty_barrel.glb', label: 'Ржавые бочки', handler: mountRustyBarrels, key: 'barrel' },
+        { path: 'models/jerry_can__fuel_canister_-_low_poly.glb', label: 'Канистра', handler: mountJerryCanGLB, key: 'jerrycan' },
+        { path: 'models/car_battery_cleanrusted_fbx_low_poly_free.glb', label: 'Аккумулятор', handler: mountCarBatteryGLB, key: 'battery' }
+      ];
+
+      let completed = 0;
+      const missingFlags = { pine: false, barrel: false };
+
+      await Promise.all(jobs.map(async (job) => {
+        try {
+          const gltf = await gltfLoader.loadAsync(job.path);
+          const ok = job.handler(gltf);
+          if (job.key === 'pine' && ok === false) missingFlags.pine = true;
+          if (job.key === 'barrel' && ok === false) missingFlags.barrel = true;
+        } catch (err) {
+          console.warn(`[Ассет не загружен: ${job.path}] Используется фоллбэк`, err);
+          if (job.key === 'pine') missingFlags.pine = true;
+          if (job.key === 'barrel') missingFlags.barrel = true;
+        } finally {
+          completed++;
+          const pct = Math.round((completed / jobs.length) * 100);
+          loadBarFillEl.style.width = `${pct}%`;
+          loadStatusEl.textContent = completed < jobs.length
+            ? `Загружено ${completed}/${jobs.length}: ${job.label}...`
+            : 'Все ассеты и локация 500×500 м готовы!';
+        }
+      }));
+
+      spawnFallbackForestAndProps(missingFlags);
+    }
+
+    loadAllAssets();
+
+    // =========================================================================
+    // 9. МИНИ-КАРТА 500x500 М (НАВИГАЦИЯ ПО ДЕРЕВНЕ, ЛЕСОПИЛКЕ И СОПКЕ)
+    // =========================================================================
+    const minimapCanvas = document.getElementById('minimap-canvas');
+    const minimapCtx = minimapCanvas.getContext('2d');
+    const minimapLabel = document.getElementById('minimap-label');
+
+    // Предварительно рисуем статическую подложку карты 500x500 м в offscreen canvas (экономит CPU)
+    const mapBgCanvas = document.createElement('canvas');
+    mapBgCanvas.width = 96;
+    mapBgCanvas.height = 96;
+    const mapBgCtx = mapBgCanvas.getContext('2d');
+
+    function worldToMini(wx, wz) {
+      // +Z вверх на мини-карте, +X влево/вправо согласованно с направлением гаража (+Z вперёд)
+      return [
+        48 - (wx / HALF_MAP) * 44,
+        48 - (wz / HALF_MAP) * 44
+      ];
+    }
+
+    function renderStaticMinimapBg() {
+      mapBgCtx.fillStyle = '#18241d';
+      mapBgCtx.fillRect(0, 0, 96, 96);
+
+      // Дороги
+      mapBgCtx.strokeStyle = '#a89172';
+      mapBgCtx.lineWidth = 2.6;
+      mapBgCtx.lineCap = 'round';
+      mapBgCtx.lineJoin = 'round';
+      ROADS.forEach((poly) => {
+        mapBgCtx.beginPath();
+        poly.forEach(([px, pz], idx) => {
+          const [mx, my] = worldToMini(px, pz);
+          if (idx === 0) mapBgCtx.moveTo(mx, my);
+          else mapBgCtx.lineTo(mx, my);
+        });
+        mapBgCtx.stroke();
+      });
+
+      // Грязевые ямы
+      mapBgCtx.fillStyle = '#6b4c35';
+      MUD_ZONES.forEach((m) => {
+        const [mx, my] = worldToMini(m.x, m.z);
+        mapBgCtx.beginPath();
+        mapBgCtx.arc(mx, my, 3.2, 0, Math.PI * 2);
+        mapBgCtx.fill();
+      });
+
+      // Деревенские дома
+      mapBgCtx.fillStyle = '#e5e7eb';
+      VILLAGE_HOUSES.forEach((h) => {
+        const [mx, my] = worldToMini(h.x, h.z);
+        mapBgCtx.fillRect(mx - 1.5, my - 1.5, 3, 3);
+      });
+
+      // Ключевые точки: База (зелёная), Лесопилка (жёлтая), Сопка (голубая)
+      const [gx, gy] = worldToMini(0, -6);
+      mapBgCtx.fillStyle = '#4ade80';
+      mapBgCtx.fillRect(gx - 2.5, gy - 2.5, 5, 5);
+
+      const [sx, sy] = worldToMini(SAWMILL_ZONE.x, SAWMILL_ZONE.z);
+      mapBgCtx.fillStyle = '#facc15';
+      mapBgCtx.fillRect(sx - 2.5, sy - 2.5, 5, 5);
+
+      const [hx, hy] = worldToMini(HILLTOP_ZONE.x, HILLTOP_ZONE.z);
+      mapBgCtx.fillStyle = '#38bdf8';
+      mapBgCtx.beginPath();
+      mapBgCtx.arc(hx, hy, 3.2, 0, Math.PI * 2);
+      mapBgCtx.fill();
+    }
+    renderStaticMinimapBg();
+
+    function getLocationName(x, z) {
+      if (Math.hypot(x, z + 6) < 25) return 'БАЗА / ГАРАЖ';
+      if (Math.hypot(x - SAWMILL_ZONE.x, z - SAWMILL_ZONE.z) < 26) return 'ЛЕСОПИЛКА';
+      if (Math.hypot(x - HILLTOP_ZONE.x, z - HILLTOP_ZONE.z) < 28) return 'СОПКА (18 м)';
+      if (isPointInMud(x, z)) return 'ГРЯЗЕВОЙ БРОД';
+      if (distToSegment(x, z, 24, 112, 152, 124) < 35) return 'ДЕР. СОСНОВКА';
+      return 'ТАЙГА 500×500';
+    }
+
+    let minimapFrameCounter = 0;
+    function updateMinimap(px, pz, headingYaw) {
+      if ((minimapFrameCounter++ % 4) !== 0) return;
+      minimapCtx.drawImage(mapBgCanvas, 0, 0);
+      const [mx, my] = worldToMini(px, pz);
+
+      minimapCtx.save();
+      minimapCtx.translate(mx, my);
+      minimapCtx.rotate(-headingYaw);
+      minimapCtx.fillStyle = '#ef4444';
+      minimapCtx.strokeStyle = '#ffffff';
+      minimapCtx.lineWidth = 1.2;
+      minimapCtx.beginPath();
+      minimapCtx.moveTo(0, -5);
+      minimapCtx.lineTo(3.5, 4);
+      minimapCtx.lineTo(-3.5, 4);
+      minimapCtx.closePath();
+      minimapCtx.fill();
+      minimapCtx.stroke();
+      minimapCtx.restore();
+
+      minimapLabel.textContent = getLocationName(px, pz);
+    }
+
+    // =========================================================================
+    // 10. СОСТОЯНИЕ ИГРЫ, КАМЕРА И УПРАВЛЕНИЕ (МУЛЬТИТАЧ + ПК-КЛАВИАТУРА)
+    // =========================================================================
+    const MAX_CAB_YAW = THREE.MathUtils.degToRad(110);
+    const MAX_CAB_PITCH = THREE.MathUtils.degToRad(40);
+    const DEFAULT_CAB_PITCH = -0.08;
+    const DEFAULT_ORBIT_PITCH = 0.34;
+    const MIN_ORBIT_PITCH = 0.04;
+    const MAX_ORBIT_PITCH = 1.22;
+    const ORBIT_DISTANCE = 7.6;
+    const AUTO_RETURN_DELAY = 2.0;
+
+    const state = {
+      mode: 'walk',
+      playerPos: new THREE.Vector3(-1.6, 1.72, -3.2),
+      yaw: -0.45,
+      pitch: -0.08,
+      heldItemId: null,
+      targetAction: null,
+
+      truckDropped: false,
+      engineOn: false,
+      starting: false,
+      is4x4: false,
+      isLowRange: false,
+      isFirstPersonCam: false,
+      steerAngle: 0,
+      cargoLogs: [],
+      cargoLoadedAt: null
+    };
+
+    const driveCam = {
+      cabYaw: 0,
+      cabPitch: DEFAULT_CAB_PITCH,
+      followYaw: 0,
+      orbitYaw: 0,
+      orbitPitch: DEFAULT_ORBIT_PITCH,
+      timeSinceSwipe: 0,
+      needSnap: true
+    };
+
+    const walkInput = {
+      moveTouchId: null,
+      lookTouchId: null,
+      moveStart: { x: 0, y: 0 },
+      moveVec: { x: 0, y: 0 },
+      lastLook: { x: 0, y: 0 }
+    };
+
+    const driveInput = {
+      left: new Set(),
+      right: new Set(),
+      gas: new Set(),
+      brake: new Set(),
+      lookTouchId: null,
+      mouseLookActive: false,
+      lastLook: { x: 0, y: 0 }
+    };
+
+    const keysDown = new Set();
+    window.addEventListener('keydown', (e) => {
+      keysDown.add(e.code);
+      if (state.mode === 'drive') {
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') driveInput.left.add('kbd');
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') driveInput.right.add('kbd');
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') driveInput.gas.add('kbd');
+        if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') driveInput.brake.add('kbd');
+      } else if (e.code === 'KeyE' && state.targetAction) {
+        btnInteract.click();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      keysDown.delete(e.code);
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') driveInput.left.delete('kbd');
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') driveInput.right.delete('kbd');
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') driveInput.gas.delete('kbd');
+      if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'Space') driveInput.brake.delete('kbd');
+    });
+
+    function shortestAngleDiff(current, target) {
+      let diff = (target - current) % (Math.PI * 2);
+      if (diff > Math.PI) diff -= Math.PI * 2;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      return diff;
+    }
+
+    function getTruckHeadingYaw() {
+      const fwd = new CANNON.Vec3(0, 0, 1);
+      chassisBody.quaternion.vmult(fwd, fwd);
+      if (Math.hypot(fwd.x, fwd.z) < 0.05) return driveCam.followYaw;
+      return Math.atan2(fwd.x, fwd.z);
+    }
+
+    function resetDriveCamera(snap = true) {
+      driveCam.cabYaw = 0;
+      driveCam.cabPitch = DEFAULT_CAB_PITCH;
+      driveCam.followYaw = getTruckHeadingYaw();
+      driveCam.orbitYaw = 0;
+      driveCam.orbitPitch = DEFAULT_ORBIT_PITCH;
+      driveCam.timeSinceSwipe = 0;
+      driveCam.needSnap = snap;
+    }
+
+    function applyDriveCameraSwipe(dx, dy) {
+      driveCam.timeSinceSwipe = 0;
+      if (state.isFirstPersonCam) {
+        driveCam.cabYaw = Math.max(-MAX_CAB_YAW, Math.min(MAX_CAB_YAW, driveCam.cabYaw - dx * 0.0052));
+        driveCam.cabPitch = Math.max(-MAX_CAB_PITCH, Math.min(MAX_CAB_PITCH, driveCam.cabPitch - dy * 0.0045));
+      } else {
+        driveCam.orbitYaw -= dx * 0.0062;
+        if (driveCam.orbitYaw > Math.PI) driveCam.orbitYaw -= Math.PI * 2;
+        if (driveCam.orbitYaw < -Math.PI) driveCam.orbitYaw += Math.PI * 2;
+        driveCam.orbitPitch = Math.max(MIN_ORBIT_PITCH, Math.min(MAX_ORBIT_PITCH, driveCam.orbitPitch + dy * 0.005));
+      }
+    }
+
+    const touchLayer = document.getElementById('touch-layer');
+    const joyBase = document.getElementById('joystick-base');
+    const joyNub = document.getElementById('joystick-nub');
+    const crosshair = document.getElementById('crosshair');
+    const btnInteract = document.getElementById('btn-interact');
+    const heldIndicator = document.getElementById('held-indicator');
+    const walkHud = document.getElementById('walk-hud');
+    const driveHud = document.getElementById('drive-hud');
+    const toastEl = document.getElementById('toast-msg');
+    const btnLoadCargo = document.getElementById('btn-load-cargo');
+    const btnRecover = document.getElementById('btn-recover');
+
+    let toastTimer = null;
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 2800);
+    }
+
+    document.getElementById('btn-start').addEventListener('click', async () => {
+      audio.init();
+      document.getElementById('start-screen').style.display = 'none';
+      try {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape');
+        }
+      } catch (_) {}
+    });
+
+    // Сенсорное управление ходьбой
+    touchLayer.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'walk') return;
+      e.preventDefault();
+      const halfW = window.innerWidth * 0.45;
+      for (const t of e.changedTouches) {
+        if (t.clientX < halfW && walkInput.moveTouchId === null) {
+          walkInput.moveTouchId = t.identifier;
+          walkInput.moveStart = { x: t.clientX, y: t.clientY };
+          walkInput.moveVec = { x: 0, y: 0 };
+          joyBase.style.left = `${t.clientX}px`;
+          joyBase.style.top = `${t.clientY}px`;
+          joyBase.style.display = 'block';
+          joyNub.style.transform = 'translate(0px, 0px)';
+        } else if (walkInput.lookTouchId === null) {
+          walkInput.lookTouchId = t.identifier;
+          walkInput.lastLook = { x: t.clientX, y: t.clientY };
+        }
+      }
+    }, { passive: false });
+
+    touchLayer.addEventListener('touchmove', (e) => {
+      if (state.mode !== 'walk') return;
+      e.preventDefault();
+      const maxRadius = 44;
+      for (const t of e.changedTouches) {
+        if (t.identifier === walkInput.moveTouchId) {
+          const dx = t.clientX - walkInput.moveStart.x;
+          const dy = t.clientY - walkInput.moveStart.y;
+          const dist = Math.hypot(dx, dy);
+          const clamped = Math.min(dist, maxRadius);
+          const angle = Math.atan2(dy, dx);
+          const nx = Math.cos(angle) * clamped;
+          const ny = Math.sin(angle) * clamped;
+          joyNub.style.transform = `translate(${nx}px, ${ny}px)`;
+          walkInput.moveVec.x = nx / maxRadius;
+          walkInput.moveVec.y = ny / maxRadius;
+        } else if (t.identifier === walkInput.lookTouchId) {
+          const dx = t.clientX - walkInput.lastLook.x;
+          const dy = t.clientY - walkInput.lastLook.y;
+          walkInput.lastLook = { x: t.clientX, y: t.clientY };
+          state.yaw -= dx * 0.0048;
+          state.pitch = Math.max(-1.25, Math.min(1.25, state.pitch - dy * 0.0042));
+        }
+      }
+    }, { passive: false });
+
+    function handleWalkTouchEnd(e) {
+      for (const t of e.changedTouches) {
+        if (t.identifier === walkInput.moveTouchId) {
+          walkInput.moveTouchId = null;
+          walkInput.moveVec = { x: 0, y: 0 };
+          joyBase.style.display = 'none';
+        }
+        if (t.identifier === walkInput.lookTouchId) {
+          walkInput.lookTouchId = null;
+        }
+      }
+    }
+    touchLayer.addEventListener('touchend', handleWalkTouchEnd);
+    touchLayer.addEventListener('touchcancel', handleWalkTouchEnd);
+
+    // Обзор мышью в режиме ходьбы на ПК
+    let walkMouseDrag = false;
+    touchLayer.addEventListener('pointerdown', (e) => {
+      if (state.mode !== 'walk' || e.pointerType !== 'mouse') return;
+      walkMouseDrag = true;
+      walkInput.lastLook = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (state.mode === 'walk' && walkMouseDrag && e.pointerType === 'mouse') {
+        const dx = e.clientX - walkInput.lastLook.x;
+        const dy = e.clientY - walkInput.lastLook.y;
+        walkInput.lastLook = { x: e.clientX, y: e.clientY };
+        state.yaw -= dx * 0.0042;
+        state.pitch = Math.max(-1.25, Math.min(1.25, state.pitch - dy * 0.0038));
+      }
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse') {
+        walkMouseDrag = false;
+        driveInput.mouseLookActive = false;
+      }
+    });
+
+    // Свайп камеры в режиме вождения
+    canvas.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'drive' || e.target !== canvas) return;
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (driveInput.lookTouchId === null) {
+          driveInput.lookTouchId = t.identifier;
+          driveInput.lastLook.x = t.clientX;
+          driveInput.lastLook.y = t.clientY;
+          driveCam.timeSinceSwipe = 0;
+          break;
+        }
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (state.mode !== 'drive' || driveInput.lookTouchId === null) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === driveInput.lookTouchId) {
+          e.preventDefault();
+          const dx = t.clientX - driveInput.lastLook.x;
+          const dy = t.clientY - driveInput.lastLook.y;
+          driveInput.lastLook.x = t.clientX;
+          driveInput.lastLook.y = t.clientY;
+          applyDriveCameraSwipe(dx, dy);
+          break;
+        }
+      }
+    }, { passive: false });
+
+    function endDriveLookTouch(e) {
+      if (driveInput.lookTouchId === null) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === driveInput.lookTouchId) {
+          driveInput.lookTouchId = null;
+          break;
+        }
+      }
+    }
+    canvas.addEventListener('touchend', endDriveLookTouch);
+    canvas.addEventListener('touchcancel', endDriveLookTouch);
+    window.addEventListener('touchend', endDriveLookTouch);
+    window.addEventListener('touchcancel', endDriveLookTouch);
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.mode !== 'drive' || e.pointerType !== 'mouse' || e.target !== canvas) return;
+      driveInput.mouseLookActive = true;
+      driveInput.lastLook.x = e.clientX;
+      driveInput.lastLook.y = e.clientY;
+      driveCam.timeSinceSwipe = 0;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (state.mode !== 'drive' || !driveInput.mouseLookActive || e.pointerType !== 'mouse') return;
+      const dx = e.clientX - driveInput.lastLook.x;
+      const dy = e.clientY - driveInput.lastLook.y;
+      driveInput.lastLook.x = e.clientX;
+      driveInput.lastLook.y = e.clientY;
+      applyDriveCameraSwipe(dx, dy);
+    });
+
+    function bindHoldButton(btnId, setRef) {
+      const btn = document.getElementById(btnId);
+      const syncVisual = () => btn.classList.toggle('pressed', setRef.size > 0);
+
+      btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        for (const t of e.changedTouches) setRef.add(`t_${t.identifier}`);
+        syncVisual();
+      }, { passive: false });
+
+      const onTouchRelease = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        for (const t of e.changedTouches) setRef.delete(`t_${t.identifier}`);
+        syncVisual();
+      };
+      btn.addEventListener('touchend', onTouchRelease, { passive: false });
+      btn.addEventListener('touchcancel', onTouchRelease, { passive: false });
+
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+        setRef.add(`p_${e.pointerId}`);
+        syncVisual();
+      });
+
+      const onPointerRelease = (e) => {
+        e.stopPropagation();
+        setRef.delete(`p_${e.pointerId}`);
+        syncVisual();
+      };
+      btn.addEventListener('pointerup', onPointerRelease);
+      btn.addEventListener('pointercancel', onPointerRelease);
+      btn.addEventListener('lostpointercapture', onPointerRelease);
+    }
+
+    bindHoldButton('btn-left', driveInput.left);
+    bindHoldButton('btn-right', driveInput.right);
+    bindHoldButton('btn-gas', driveInput.gas);
+    bindHoldButton('btn-brake', driveInput.brake);
+
+    function resetAllDriveControls() {
+      driveInput.left.clear();
+      driveInput.right.clear();
+      driveInput.gas.clear();
+      driveInput.brake.clear();
+      driveInput.lookTouchId = null;
+      driveInput.mouseLookActive = false;
+      ['btn-left', 'btn-right', 'btn-gas', 'btn-brake'].forEach((id) => {
+        document.getElementById(id).classList.remove('pressed');
+      });
+    }
+    window.addEventListener('blur', resetAllDriveControls);
+
+    // =========================================================================
+    // 11. ЛОГИКА СБОРКИ В ГАРАЖЕ, ПОСАДКИ И ПЕРЕВОЗКИ БРЁВЕН
+    // =========================================================================
+    function isTruckAssembled() {
+      return pickupItems.battery.installed && pickupItems.wheel.installed && pickupItems.fuel.installed;
+    }
+
+    function updateTaskUI() {
+      if (pickupItems.battery.installed) {
+        const el = document.getElementById('task-battery');
+        el.textContent = '☑ 1. Аккумулятор установлен';
+        el.classList.add('task-done');
+      }
+      if (pickupItems.wheel.installed) {
+        const el = document.getElementById('task-wheel');
+        el.textContent = '☑ 2. Переднее колесо установлено';
+        el.classList.add('task-done');
+      }
+      if (pickupItems.fuel.installed) {
+        const el = document.getElementById('task-fuel');
+        el.textContent = '☑ 3. Солярка залита';
+        el.classList.add('task-done');
+      }
+    }
+
+    btnInteract.addEventListener('touchstart', (e) => { e.stopPropagation(); }, { passive: true });
+    btnInteract.addEventListener('click', () => {
+      if (!state.targetAction) return;
+      const act = state.targetAction;
+
+      if (act.type === 'pickup') {
+        const item = pickupItems[act.itemId];
+        if (!item || item.installed) return;
+
+        if (state.heldItemId) {
+          const prev = pickupItems[state.heldItemId];
+          scene.add(prev.mesh);
+          prev.mesh.position.copy(prev.benchPos);
+          prev.mesh.rotation.set(0, 0, prev.id === 'wheel' ? Math.PI / 2 : 0);
+          prev.mesh.scale.set(1, 1, 1);
+          slotMeshes[prev.id].visible = false;
+        }
+
+        state.heldItemId = item.id;
+        camera.add(item.mesh);
+        item.mesh.position.set(0.36, -0.32, -0.68);
+        item.mesh.rotation.set(0.15, -0.4, item.id === 'wheel' ? Math.PI / 2 : 0);
+        item.mesh.scale.set(0.65, 0.65, 0.65);
+
+        slotMeshes[item.id].visible = true;
+        heldIndicator.textContent = `В руках: ${item.name}`;
+        heldIndicator.style.display = 'block';
+        audio.playSwitch();
+      } else if (act.type === 'slot') {
+        const item = pickupItems[act.itemId];
+        if (!item || state.heldItemId !== item.id) return;
+
+        camera.remove(item.mesh);
+        item.mesh.visible = false;
+        slotMeshes[item.id].visible = false;
+        item.installed = true;
+        state.heldItemId = null;
+        heldIndicator.style.display = 'none';
+
+        if (item.id === 'battery') {
+          installedBatteryMesh.visible = true;
+          audio.playMetalClank();
+        } else if (item.id === 'wheel') {
+          wheelMeshes[0].visible = true;
+          audio.playMetalClank();
+        } else if (item.id === 'fuel') {
+          audio.playFuelPour();
+        }
+
+        updateTaskUI();
+        if (isTruckAssembled()) {
+          showToast('ГАЗ-66 собран! Подойдите к водительской двери и нажмите [СЕСТЬ В КАБИНУ]');
+        }
+      } else if (act.type === 'door') {
+        enterTruck();
+      }
+    });
+
+    function enterTruck() {
+      state.mode = 'drive';
+      walkHud.style.display = 'none';
+      crosshair.style.display = 'none';
+      joyBase.style.display = 'none';
+      touchLayer.style.display = 'none';
+      walkInput.moveTouchId = null;
+      walkInput.lookTouchId = null;
+      walkInput.moveVec.x = 0;
+      walkInput.moveVec.y = 0;
+
+      driveHud.style.display = 'block';
+      resetAllDriveControls();
+      resetDriveCamera(true);
+
+      if (!state.truckDropped) {
+        removeJackStands();
+        chassisBody.type = CANNON.Body.DYNAMIC;
+        chassisBody.mass = 1800;
+        chassisBody.allowSleep = false;
+        chassisBody.updateMassProperties();
+        chassisBody.wakeUp();
+        state.truckDropped = true;
+        audio.playMetalClank();
+      } else {
+        chassisBody.allowSleep = false;
+        chassisBody.wakeUp();
+      }
+
+      for (let i = 0; i < 4; i++) {
+        vehicle.applyEngineForce(0, i);
+        vehicle.setBrake(0, i);
+      }
+
+      if (!state.engineOn) {
+        showToast('Нажмите [ЗАЖИГАНИЕ], чтобы запустить двигатель');
+      }
+    }
+
+    function exitTruck() {
+      state.mode = 'walk';
+      driveHud.style.display = 'none';
+      walkHud.style.display = 'block';
+      crosshair.style.display = 'block';
+      touchLayer.style.display = 'block';
+
+      for (let i = 0; i < 4; i++) {
+        vehicle.applyEngineForce(0, i);
+        vehicle.setBrake(150, i);
+      }
+      resetAllDriveControls();
+
+      const worldExit = chassisBody.pointToWorldFrame(new CANNON.Vec3(2.2, 0.5, 1.4));
+      const gy = getTerrainHeight(worldExit.x, worldExit.z);
+      state.playerPos.set(worldExit.x, Math.max(gy, 0) + 1.72, worldExit.z);
+    }
+
+    // Тумблеры кабины
+    const swIgnition = document.getElementById('sw-ignition');
+    const sw4x4 = document.getElementById('sw-4x4');
+    const swLow = document.getElementById('sw-low');
+    const swCam = document.getElementById('sw-cam');
+    const swExit = document.getElementById('sw-exit');
+
+    swIgnition.addEventListener('click', () => {
+      if (state.starting) return;
+      audio.playSwitch();
+      if (!state.engineOn) {
+        state.starting = true;
+        swIgnition.classList.add('warn');
+        swIgnition.textContent = 'СТАРТЕР...';
+        audio.playStarter(() => {
+          state.starting = false;
+          state.engineOn = true;
+          swIgnition.classList.remove('warn');
+          swIgnition.classList.add('on');
+          swIgnition.textContent = 'ЗАЖИГАНИЕ: ВКЛ';
+          chassisBody.wakeUp();
+        });
+      } else {
+        state.engineOn = false;
+        swIgnition.classList.remove('on');
+        swIgnition.textContent = 'ЗАЖИГАНИЕ';
+      }
+    });
+
+    sw4x4.addEventListener('click', () => {
+      audio.playSwitch();
+      state.is4x4 = !state.is4x4;
+      sw4x4.classList.toggle('on', state.is4x4);
+      sw4x4.textContent = state.is4x4 ? '4x4: ВКЛ' : '4x4';
+    });
+
+    swLow.addEventListener('click', () => {
+      audio.playSwitch();
+      state.isLowRange = !state.isLowRange;
+      swLow.classList.toggle('on', state.isLowRange);
+      swLow.textContent = state.isLowRange ? 'ПОНИЖАЙКА: ВКЛ' : 'ПОНИЖАЙКА';
+    });
+
+    swCam.addEventListener('click', () => {
+      audio.playSwitch();
+      state.isFirstPersonCam = !state.isFirstPersonCam;
+      resetDriveCamera(true);
+      swCam.textContent = state.isFirstPersonCam ? 'КАМЕРА: КАБИНА' : 'КАМЕРА: 3-Е ЛИЦО';
+    });
+
+    swExit.addEventListener('click', () => {
+      audio.playSwitch();
+      exitTruck();
+    });
+
+    // Восстановление грузовика при перевороте на склонах
+    btnRecover.addEventListener('click', () => {
+      audio.playMetalClank();
+      const px = chassisBody.position.x;
+      const pz = chassisBody.position.z;
+      const py = getTerrainHeight(px, pz) + 1.45;
+      const yaw = getTruckHeadingYaw();
+      chassisBody.position.set(px, py, pz);
+      chassisBody.quaternion.setFromEuler(0, yaw, 0);
+      chassisBody.velocity.set(0, 0, 0);
+      chassisBody.angularVelocity.set(0, 0, 0);
+      chassisBody.wakeUp();
+      btnRecover.style.display = 'none';
+      showToast('ГАЗ-66 поставлен на колёса');
+    });
+
+    // Погрузка и разгрузка физических брёвен (Лесопилка <-> Сопка)
+    function clearCargoLogs() {
+      state.cargoLogs.forEach(({ mesh, body }) => {
+        scene.remove(mesh);
+        world.removeBody(body);
+      });
+      state.cargoLogs = [];
+      state.cargoLoadedAt = null;
+    }
+
+    btnLoadCargo.addEventListener('click', () => {
+      const px = chassisBody.position.x;
+      const pz = chassisBody.position.z;
+      const atSawmill = Math.hypot(px - SAWMILL_ZONE.x, pz - SAWMILL_ZONE.z) < SAWMILL_ZONE.radius;
+      const atHilltop = Math.hypot(px - HILLTOP_ZONE.x, pz - HILLTOP_ZONE.z) < HILLTOP_ZONE.radius;
+
+      if (state.cargoLogs.length > 0) {
+        const deliveredToHilltop = atHilltop && state.cargoLoadedAt === 'sawmill';
+        clearCargoLogs();
+        audio.playSwitch();
+        btnLoadCargo.textContent = 'ЗАГРУЗИТЬ БРЁВНА';
+        if (deliveredToHilltop) {
+          showToast('Рейс выполнен! Брёвна доставлены на сопку (18 м)!');
+        } else {
+          showToast('Кузов разгружен');
+        }
+        return;
+      }
+
+      audio.playMetalClank();
+      const offsets = [
+        [-0.55, 1.05, -0.82], [0.00, 1.05, -0.82], [0.55, 1.05, -0.82],
+        [-0.28, 1.48, -0.82], [0.28, 1.48, -0.82], [0.00, 1.90, -0.82]
+      ];
+
+      offsets.forEach(([ox, oy, oz]) => {
+        const radius = 0.21;
+        const len = 2.75;
+        const geo = new THREE.CylinderGeometry(radius, radius, len, 10);
+        geo.rotateX(Math.PI / 2);
+        const mesh = new THREE.Mesh(geo, MATERIALS.logBark);
+        mesh.castShadow = true;
+        scene.add(mesh);
+
+        const body = new CANNON.Body({
+          mass: 120,
+          material: defaultPhysMat,
+          linearDamping: 0.15,
+          angularDamping: 0.3
+        });
+        const shape = new CANNON.Cylinder(radius, radius, len, 8);
+        const q = new CANNON.Quaternion();
+        q.setFromEuler(Math.PI / 2, 0, 0);
+        body.addShape(shape, new CANNON.Vec3(), q);
+
+        const worldPos = chassisBody.pointToWorldFrame(new CANNON.Vec3(ox, oy, oz));
+        body.position.copy(worldPos);
+        body.quaternion.copy(chassisBody.quaternion);
+        world.addBody(body);
+
+        state.cargoLogs.push({ mesh, body });
+      });
+
+      state.cargoLoadedAt = atSawmill ? 'sawmill' : 'hilltop';
+      chassisBody.wakeUp();
+      btnLoadCargo.textContent = 'СБРОСИТЬ БРЁВНА';
+      showToast(atSawmill
+        ? 'Загружено 720 кг брёвен! Доставьте их на Сопку (голубая точка на карте)'
+        : 'Загружено 720 кг брёвен!');
+    });
+
+    // =========================================================================
+    // 12. ЦИКЛ ФИЗИКИ, КАМЕРЫ, АНИМАЦИИ МОСТОВ/КАРДАНОВ И РЕНДЕРА
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const screenCenter = new THREE.Vector2(0, 0);
+    let mudHintShown = false;
+
+    function updateWalkMode(dt) {
+      const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+      const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+
+      let moveX = walkInput.moveVec.x;
+      let moveY = walkInput.moveVec.y;
+      if (keysDown.has('KeyW') || keysDown.has('ArrowUp')) moveY -= 1;
+      if (keysDown.has('KeyS') || keysDown.has('ArrowDown')) moveY += 1;
+      if (keysDown.has('KeyD') || keysDown.has('ArrowRight')) moveX += 1;
+      if (keysDown.has('KeyA') || keysDown.has('ArrowLeft')) moveX -= 1;
+      const mvLen = Math.hypot(moveX, moveY);
+      if (mvLen > 1) { moveX /= mvLen; moveY /= mvLen; }
+
+      const moveSpeed = 4.2;
+      const nextX = state.playerPos.x + (forward.x * -moveY + right.x * moveX) * moveSpeed * dt;
+      const nextZ = state.playerPos.z + (forward.z * -moveY + right.z * moveX) * moveSpeed * dt;
+
+      // Свободная ходьба по всей карте 500x500 м с простыми коллизиями стен, домов и грузовика
+      let px = Math.max(-235, Math.min(235, nextX));
+      let pz = Math.max(-235, Math.min(235, nextZ));
+
+      const playerR = 0.42;
+      for (let i = 0; i < walkBoxColliders.length; i++) {
+        const b = walkBoxColliders[i];
+        if (px > b.minX - playerR && px < b.maxX + playerR && pz > b.minZ - playerR && pz < b.maxZ + playerR) {
+          const dLeft = Math.abs(px - (b.minX - playerR));
+          const dRight = Math.abs((b.maxX + playerR) - px);
+          const dBack = Math.abs(pz - (b.minZ - playerR));
+          const dFront = Math.abs((b.maxZ + playerR) - pz);
+          const m = Math.min(dLeft, dRight, dBack, dFront);
+          if (m === dLeft) px = b.minX - playerR;
+          else if (m === dRight) px = b.maxX + playerR;
+          else if (m === dBack) pz = b.minZ - playerR;
+          else pz = b.maxZ + playerR;
+        }
+      }
+
+      // Коллизия с корпусом грузовика
+      const tdx = px - chassisBody.position.x;
+      const tdz = pz - chassisBody.position.z;
+      if (Math.abs(tdx) < 1.38 && Math.abs(tdz) < 2.68) {
+        if (Math.abs(tdx) / 1.38 > Math.abs(tdz) / 2.68) {
+          px = chassisBody.position.x + Math.sign(tdx || 1) * 1.38;
+        } else {
+          pz = chassisBody.position.z + Math.sign(tdz || 1) * 2.68;
+        }
+      }
+
+      const groundY = (px > -5.1 && px < 5.1 && pz > -13.1 && pz < 0.2) ? 0.06 : getTerrainHeight(px, pz);
+      state.playerPos.set(px, groundY + 1.72, pz);
+
+      camera.position.copy(state.playerPos);
+      camera.quaternion.setFromEuler(new THREE.Euler(state.pitch, state.yaw, 0, 'YXZ'));
+
+      updateSunShadowFocus(px, groundY, pz);
+
+      raycaster.setFromCamera(screenCenter, camera);
+      const candidates = [];
+      Object.values(pickupItems).forEach((item) => {
+        if (!item.installed && state.heldItemId !== item.id) candidates.push(item.hitBox);
+      });
+      if (state.heldItemId) candidates.push(slotMeshes[state.heldItemId]);
+      if (isTruckAssembled()) candidates.push(cabDoorHitbox);
+
+      const hits = raycaster.intersectObjects(candidates, false);
+      state.targetAction = null;
+
+      if (hits.length > 0 && hits[0].distance <= 3.5) {
+        const data = hits[0].object.userData;
+        if (data.interactType === 'pickup') {
+          const item = pickupItems[data.itemId];
+          state.targetAction = { type: 'pickup', itemId: item.id };
+          btnInteract.textContent = `ВЗЯТЬ: ${item.name.toUpperCase()}`;
+          btnInteract.style.display = 'block';
+          crosshair.classList.add('active');
+        } else if (data.interactType === 'slot') {
+          const item = pickupItems[data.itemId];
+          state.targetAction = { type: 'slot', itemId: item.id };
+          btnInteract.textContent = item.actionLabel;
+          btnInteract.style.display = 'block';
+          crosshair.classList.add('active');
+        } else if (data.interactType === 'door') {
+          state.targetAction = { type: 'door' };
+          btnInteract.textContent = 'СЕСТЬ В КАБИНУ';
+          btnInteract.style.display = 'block';
+          crosshair.classList.add('active');
+        }
+      } else {
+        btnInteract.style.display = 'none';
+        crosshair.classList.remove('active');
+      }
+
+      updateTruckLights(state.engineOn, false);
+      audio.updateEngine(false, 0);
+    }
+
+    const chaseCamPos = new THREE.Vector3();
+    const chaseCamTarget = new THREE.Vector3();
+    const desiredCamPos = new THREE.Vector3();
+    const desiredCamTarget = new THREE.Vector3();
+    const _chassisQuat = new THREE.Quaternion();
+    const _headLocalQuat = new THREE.Quaternion();
+    const _headLocalEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+    const _lookMatrix = new THREE.Matrix4();
+    const _targetCamQuat = new THREE.Quaternion();
+    const _upVec = new THREE.Vector3(0, 1, 0);
+
+    function updateDriveCamera(dt, forwardSpeed) {
+      if (state.isFirstPersonCam) {
+        const headWorld = chassisBody.pointToWorldFrame(new CANNON.Vec3(0.46, 1.38, 1.54));
+        camera.position.set(headWorld.x, headWorld.y, headWorld.z);
+        _chassisQuat.set(
+          chassisBody.quaternion.x, chassisBody.quaternion.y,
+          chassisBody.quaternion.z, chassisBody.quaternion.w
+        );
+        _headLocalEuler.set(driveCam.cabPitch, Math.PI + driveCam.cabYaw, 0, 'YXZ');
+        _headLocalQuat.setFromEuler(_headLocalEuler);
+        camera.quaternion.copy(_chassisQuat).multiply(_headLocalQuat);
+        driveCam.needSnap = false;
+        return;
+      }
+
+      const isSwiping = (driveInput.lookTouchId !== null || driveInput.mouseLookActive);
+      const truckYaw = getTruckHeadingYaw();
+
+      const followRate = isSwiping ? 2.0 : 4.8;
+      driveCam.followYaw += shortestAngleDiff(driveCam.followYaw, truckYaw) * Math.min(1, dt * followRate);
+
+      if (!isSwiping && forwardSpeed > 0.45) {
+        driveCam.timeSinceSwipe += dt;
+        if (driveCam.timeSinceSwipe >= AUTO_RETURN_DELAY) {
+          const returnT = Math.min(1, dt * 3.2);
+          driveCam.orbitYaw += shortestAngleDiff(driveCam.orbitYaw, 0) * returnT;
+          driveCam.orbitPitch += (DEFAULT_ORBIT_PITCH - driveCam.orbitPitch) * returnT;
+        }
+      } else if (isSwiping) {
+        driveCam.timeSinceSwipe = 0;
+      }
+
+      const targetWorld = chassisBody.pointToWorldFrame(new CANNON.Vec3(0, 1.15, 0.35));
+      desiredCamTarget.set(targetWorld.x, targetWorld.y, targetWorld.z);
+
+      const totalYaw = driveCam.followYaw + driveCam.orbitYaw;
+      const horizDist = ORBIT_DISTANCE * Math.cos(driveCam.orbitPitch);
+      const vertOffset = ORBIT_DISTANCE * Math.sin(driveCam.orbitPitch);
+
+      const camX = desiredCamTarget.x - Math.sin(totalYaw) * horizDist;
+      const camZ = desiredCamTarget.z - Math.cos(totalYaw) * horizDist;
+      let camY = desiredCamTarget.y + vertOffset;
+
+      const surfaceY = getTerrainHeight(camX, camZ);
+      camY = Math.max(camY, surfaceY + 0.65);
+      desiredCamPos.set(camX, camY, camZ);
+
+      if (driveCam.needSnap) {
+        chaseCamPos.copy(desiredCamPos);
+        chaseCamTarget.copy(desiredCamTarget);
+        camera.position.copy(chaseCamPos);
+        camera.lookAt(chaseCamTarget);
+        driveCam.needSnap = false;
+      } else {
+        const posLerp = Math.min(1, dt * (isSwiping ? 15.0 : 8.0));
+        const tgtLerp = Math.min(1, dt * 12.0);
+        chaseCamPos.lerp(desiredCamPos, posLerp);
+        chaseCamTarget.lerp(desiredCamTarget, tgtLerp);
+
+        const lerpedSurfaceY = getTerrainHeight(chaseCamPos.x, chaseCamPos.z);
+        if (chaseCamPos.y < lerpedSurfaceY + 0.6) {
+          chaseCamPos.y = lerpedSurfaceY + 0.6;
+        }
+
+        camera.position.copy(chaseCamPos);
+        _lookMatrix.lookAt(camera.position, chaseCamTarget, _upVec);
+        _targetCamQuat.setFromRotationMatrix(_lookMatrix);
+        camera.quaternion.slerp(_targetCamQuat, Math.min(1, dt * (isSwiping ? 18.0 : 10.0)));
+      }
+    }
+
+    // Анимация мостов osP/osZ и карданов kordan00-02 модели models/gaz_66.glb
+    const _localWPos = new THREE.Vector3();
+    function updateGaz66Rig(dt, forwardSpeed) {
+      if (!gazAnimRig.loaded || !state.truckDropped) return;
+
+      // Вращение карданов пропорционально скорости
+      const spin = forwardSpeed * dt * 4.5;
+      for (let i = 0; i < gazAnimRig.kordans.length; i++) {
+        const k = gazAnimRig.kordans[i];
+        k.node.rotation[k.axis] += spin;
+      }
+
+      // Ход переднего и заднего мостов по сжатию подвески RaycastVehicle
+      const w0 = vehicle.wheelInfos[0].suspensionLength;
+      const w1 = vehicle.wheelInfos[1].suspensionLength;
+      const w2 = vehicle.wheelInfos[2].suspensionLength;
+      const w3 = vehicle.wheelInfos[3].suspensionLength;
+      const rest = wheelOptions.suspensionRestLength;
+
+      if (gazAnimRig.osP && gazAnimRig.osPBasePos) {
+        const heaveF = ((rest - w0) + (rest - w1)) * 0.32;
+        const rollF = Math.atan2(w1 - w0, 1.92) * 0.75;
+        gazAnimRig.osP.position.y = gazAnimRig.osPBasePos.y + heaveF;
+        gazAnimRig.osP.quaternion.copy(gazAnimRig.osPBaseQuat);
+        gazAnimRig.osP.rotation.z += rollF;
+      }
+      if (gazAnimRig.osZ && gazAnimRig.osZBasePos) {
+        const heaveR = ((rest - w2) + (rest - w3)) * 0.32;
+        const rollR = Math.atan2(w3 - w2, 1.92) * 0.75;
+        gazAnimRig.osZ.position.y = gazAnimRig.osZBasePos.y + heaveR;
+        gazAnimRig.osZ.quaternion.copy(gazAnimRig.osZBaseQuat);
+        gazAnimRig.osZ.rotation.z += rollR;
+      }
+    }
+
+    let poolTick = 0;
+    function updateDriveMode(dt) {
+      const steerDir = (driveInput.left.size > 0 ? 1 : 0) - (driveInput.right.size > 0 ? 1 : 0);
+      const maxSteer = 0.46;
+      const targetSteer = steerDir * maxSteer;
+      state.steerAngle += (targetSteer - state.steerAngle) * Math.min(1, dt * 8);
+      vehicle.setSteeringValue(state.steerAngle, 0);
+      vehicle.setSteeringValue(state.steerAngle, 1);
+
+      steeringPivot.rotation.z = -state.steerAngle * 6.5;
+
+      const px = chassisBody.position.x;
+      const py = chassisBody.position.y;
+      const pz = chassisBody.position.z;
+
+      // Мягкое удержание в пределах карты 500x500 м
+      if (Math.abs(px) > 240 || Math.abs(pz) > 240) {
+        chassisBody.position.x = Math.max(-239, Math.min(239, px));
+        chassisBody.position.z = Math.max(-239, Math.min(239, pz));
+        chassisBody.velocity.scale(0.5, chassisBody.velocity);
+      }
+
+      // Проверка переворота на крутом склоне
+      const truckUp = new CANNON.Vec3(0, 1, 0);
+      chassisBody.quaternion.vmult(truckUp, truckUp);
+      btnRecover.style.display = (truckUp.y < 0.25) ? 'block' : 'none';
+
+      const inMud = isPointInMud(px, pz);
+
+      const nearSawmill = Math.hypot(px - SAWMILL_ZONE.x, pz - SAWMILL_ZONE.z) < SAWMILL_ZONE.radius;
+      const nearHilltop = Math.hypot(px - HILLTOP_ZONE.x, pz - HILLTOP_ZONE.z) < HILLTOP_ZONE.radius;
+      if (state.cargoLogs.length > 0) {
+        btnLoadCargo.style.display = 'block';
+        btnLoadCargo.textContent = (nearHilltop && state.cargoLoadedAt === 'sawmill')
+          ? 'СДАТЬ БРЁВНА НА СОПКЕ'
+          : 'СБРОСИТЬ БРЁВНА';
+      } else if (nearSawmill || nearHilltop) {
+        btnLoadCargo.style.display = 'block';
+        btnLoadCargo.textContent = 'ЗАГРУЗИТЬ БРЁВНА';
+      } else {
+        btnLoadCargo.style.display = 'none';
+      }
+
+      const forwardWorld = new CANNON.Vec3(0, 0, 1);
+      chassisBody.quaternion.vmult(forwardWorld, forwardWorld);
+      const forwardSpeed = chassisBody.velocity.dot(forwardWorld);
+      const kmhSigned = forwardSpeed * 3.6;
+      document.getElementById('speed-val').textContent = Math.round(Math.abs(kmhSigned));
+
+      const gasHeld = driveInput.gas.size > 0;
+      const brakeHeld = driveInput.brake.size > 0;
+      const gearStatusEl = document.getElementById('gear-status');
+
+      updateTruckLights(state.engineOn, brakeHeld);
+
+      if (!state.engineOn) {
+        for (let i = 0; i < 4; i++) {
+          vehicle.applyEngineForce(0, i);
+          vehicle.setBrake(brakeHeld ? 125 : 35, i);
+        }
+        gearStatusEl.textContent = 'МОТОР ВЫКЛ';
+        gearStatusEl.style.color = '#9ca3af';
+        if (gasHeld && !state.starting) {
+          showToast('Включите [ЗАЖИГАНИЕ] вверху слева!');
+        }
+        audio.updateEngine(false, 0);
+      } else {
+        let baseForce = state.isLowRange ? 9400 : 4800;
+        let maxSpeedMs = state.isLowRange ? 7.5 : 18.5;
+        let wheelFriction = 2.6;
+
+        if (inMud) {
+          if (state.is4x4 && state.isLowRange) {
+            wheelFriction = 2.15;
+            chassisBody.velocity.x *= 0.986;
+            chassisBody.velocity.z *= 0.986;
+            gearStatusEl.textContent = 'ГРЯЗЬ: 4x4 + ПОНИЖ. ВЫГРЕБАЕТ';
+            gearStatusEl.style.color = '#4ade80';
+          } else {
+            wheelFriction = 0.28;
+            baseForce = 1150;
+            chassisBody.velocity.x *= 0.89;
+            chassisBody.velocity.z *= 0.89;
+            gearStatusEl.textContent = 'БУКСУЕТ! ВКЛЮЧИ 4x4 + ПОНИЖАЙКУ';
+            gearStatusEl.style.color = '#f87171';
+            if (!mudHintShown) {
+              mudHintShown = true;
+              showToast('Вязкая грязь! Включите [4x4] и [ПОНИЖАЙКА], чтобы выбраться');
+            }
+          }
+        } else {
+          mudHintShown = false;
+          const driveModeStr = state.is4x4 ? '4x4' : '4x2';
+          const rangeStr = state.isLowRange ? 'ПОНИЖ.' : 'ПОВЫШ.';
+          gearStatusEl.textContent = `${driveModeStr} | ${rangeStr}`;
+          gearStatusEl.style.color = '#fbbf24';
+        }
+
+        for (let i = 0; i < 4; i++) {
+          vehicle.wheelInfos[i].frictionSlip = wheelFriction;
+        }
+
+        let engineForce = 0;
+        let brakeForce = 0;
+
+        if (gasHeld) {
+          chassisBody.wakeUp();
+          brakeForce = 0;
+          const speedRatio = Math.max(0, 1 - Math.max(0, forwardSpeed) / maxSpeedMs);
+          engineForce = -baseForce * (0.38 + 0.62 * speedRatio);
+        } else if (brakeHeld) {
+          chassisBody.wakeUp();
+          if (kmhSigned > 2) {
+            engineForce = 0;
+            brakeForce = 125;
+          } else {
+            brakeForce = 0;
+            const maxRevMs = state.isLowRange ? 4.8 : 9.0;
+            const revRatio = Math.max(0, 1 - Math.max(0, -forwardSpeed) / maxRevMs);
+            engineForce = baseForce * 0.78 * (0.38 + 0.62 * revRatio);
+          }
+        } else {
+          engineForce = 0;
+          brakeForce = 35;
+        }
+
+        for (let i = 0; i < 4; i++) vehicle.setBrake(brakeForce, i);
+
+        if (state.is4x4) {
+          const perWheel = engineForce * 0.68;
+          vehicle.applyEngineForce(perWheel, 0);
+          vehicle.applyEngineForce(perWheel, 1);
+          vehicle.applyEngineForce(perWheel, 2);
+          vehicle.applyEngineForce(perWheel, 3);
+        } else {
+          vehicle.applyEngineForce(0, 0);
+          vehicle.applyEngineForce(0, 1);
+          vehicle.applyEngineForce(engineForce, 2);
+          vehicle.applyEngineForce(engineForce, 3);
+        }
+
+        const throttleRpm = (gasHeld || (brakeHeld && kmhSigned <= 2)) ? 0.65 : 0.0;
+        const speedRpm = Math.min(0.45, Math.abs(forwardSpeed) / maxSpeedMs * 0.45);
+        const slipBonus = (inMud && gasHeld && !(state.is4x4 && state.isLowRange)) ? 0.35 : 0;
+        audio.updateEngine(true, Math.min(1, throttleRpm + speedRpm + slipBonus));
+      }
+
+      if ((poolTick++ % 5) === 0) {
+        updateSpatialColliderPool(px, pz);
+      }
+
+      updateGaz66Rig(dt, forwardSpeed);
+      updateSunShadowFocus(px, py, pz);
+      updateMinimap(px, pz, getTruckHeadingYaw());
+      updateDriveCamera(dt, forwardSpeed);
+    }
+
+    // Главный цикл рендера (стабильные 60 FPS)
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      world.step(1 / 60, dt, 3);
+
+      truckGroup.position.copy(chassisBody.position);
+      truckGroup.quaternion.copy(chassisBody.quaternion);
+
+      if (state.truckDropped) {
+        for (let i = 0; i < vehicle.wheelInfos.length; i++) {
+          vehicle.updateWheelTransform(i);
+          const t = vehicle.wheelInfos[i].worldTransform;
+          wheelMeshes[i].position.copy(t.position);
+          wheelMeshes[i].quaternion.copy(t.quaternion);
+        }
+      }
+
+      for (let i = 0; i < state.cargoLogs.length; i++) {
+        const item = state.cargoLogs[i];
+        item.mesh.position.copy(item.body.position);
+        item.mesh.quaternion.copy(item.body.quaternion);
+      }
+
+      if (state.mode === 'walk') {
+        updateWalkMode(dt);
+      } else {
+        updateDriveMode(dt);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
