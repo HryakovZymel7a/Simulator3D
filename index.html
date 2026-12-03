@@ -1100,7 +1100,7 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9aa8b2);
-    scene.fog = new THREE.FogExp2(0x9aa8b2, 0.0042);
+    scene.fog = new THREE.FogExp2(0x9aa8b2, 0.0074);
 
     function createOvercastEnvMap(glRenderer) {
       const envCanvas = document.createElement('canvas');
@@ -1143,7 +1143,7 @@
 
     scene.environment = createOvercastEnvMap(renderer);
 
-    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.12, 360);
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.12, 250);
     scene.add(camera);
 
     const hemiLight = new THREE.HemisphereLight(0xdce6f0, 0x5c5346, 1.3);
@@ -1540,6 +1540,61 @@
     // Металлический стеллаж в заднем углу гаража
     addStaticBox(2.2, 2.2, 0.65, -3.2, 1.1, -12.35, MATERIALS.rustyMetalBeam);
 
+    // Общие массивы для инстансинга столбов забора и статических брёвен (экономия Draw Calls)
+    const fencePostTransforms = [];
+    const staticLogTransforms = [];
+
+    function flushFencePostsAndLogs() {
+      const dummy = new THREE.Object3D();
+
+      if (fencePostTransforms.length > 0) {
+        const postGeo = new THREE.BoxGeometry(0.20, 1.92, 0.20);
+        const postInst = new THREE.InstancedMesh(postGeo, MATERIALS.powerPole, fencePostTransforms.length);
+        for (let i = 0; i < fencePostTransforms.length; i++) {
+          const t = fencePostTransforms[i];
+          dummy.position.set(t.x, t.y, t.z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          postInst.setMatrixAt(i, dummy.matrix);
+        }
+        postInst.instanceMatrix.needsUpdate = true;
+        postInst.castShadow = false; // мелкий проп — без теней ради 60 FPS
+        postInst.receiveShadow = true;
+        postInst.computeBoundingSphere();
+        scene.add(postInst);
+      }
+
+      if (staticLogTransforms.length > 0) {
+        const unitBarkGeo = new THREE.CylinderGeometry(1, 1, 1, 10);
+        unitBarkGeo.rotateZ(Math.PI / 2);
+        const unitCapGeo = new THREE.CylinderGeometry(0.92, 0.92, 1.006, 10);
+        unitCapGeo.rotateZ(Math.PI / 2);
+
+        const barkInst = new THREE.InstancedMesh(unitBarkGeo, MATERIALS.logBark, staticLogTransforms.length);
+        const capInst = new THREE.InstancedMesh(unitCapGeo, MATERIALS.logCut, staticLogTransforms.length);
+        for (let i = 0; i < staticLogTransforms.length; i++) {
+          const l = staticLogTransforms[i];
+          dummy.position.set(l.x, l.y, l.z);
+          dummy.rotation.set(0, l.rotY, 0);
+          dummy.scale.set(l.length, l.radius, l.radius);
+          dummy.updateMatrix();
+          barkInst.setMatrixAt(i, dummy.matrix);
+          capInst.setMatrixAt(i, dummy.matrix);
+        }
+        barkInst.instanceMatrix.needsUpdate = true;
+        capInst.instanceMatrix.needsUpdate = true;
+        barkInst.castShadow = false; // мелкий проп — без теней ради 60 FPS
+        barkInst.receiveShadow = true;
+        capInst.castShadow = false;
+        capInst.receiveShadow = true;
+        barkInst.computeBoundingSphere();
+        capInst.computeBoundingSphere();
+        scene.add(barkInst);
+        scene.add(capInst);
+      }
+    }
+
     // Деревянный забор по периметру базы и деревни
     function addFenceRun(x1, z1, x2, z2, withPhysics = true) {
       const dx = x2 - x1;
@@ -1551,12 +1606,12 @@
       const rotY = Math.atan2(dx, dz);
 
       if (withPhysics) {
-        addStaticBox(0.14, 1.75, len, cx, cy + 0.85, cz, MATERIALS.fenceWood, 0, rotY, 0);
+        addStaticBox(0.14, 1.75, len, cx, cy + 0.85, cz, MATERIALS.fenceWood, 0, rotY, 0, false);
       } else {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.55, len), MATERIALS.fenceWood);
         mesh.position.set(cx, cy + 0.72, cz);
         mesh.rotation.y = rotY;
-        mesh.castShadow = true;
+        mesh.castShadow = false;
         mesh.receiveShadow = true;
         scene.add(mesh);
         registerWalkBox(cx, cz, 0.25, len, rotY);
@@ -1568,11 +1623,7 @@
         const px = x1 + dx * t;
         const pz = z1 + dz * t;
         const py = getTerrainHeight(px, pz);
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.20, 1.92, 0.20), MATERIALS.powerPole);
-        post.position.set(px, py + 0.92, pz);
-        post.castShadow = true;
-        post.receiveShadow = true;
-        scene.add(post);
+        fencePostTransforms.push({ x: px, y: py + 0.92, z: pz });
       }
     }
 
@@ -1583,24 +1634,10 @@
     addFenceRun(  6.2,   7.5,  13.5,   7.5);
     addFenceRun(-12.5,   7.5,  -6.2,   7.5);
 
-    // Полоса препятствий из брёвен на выезде из базы (Z = 12..23)
+    // Полоса препятствий из брёвен на выезде из базы (Z = 12..23) — визуал через InstancedMesh, физика без изменений
     function createLogObstacle(x, z, radius, length, rotY = 0, yExtra = 0) {
       const y = getTerrainHeight(x, z) + radius * 0.65 + yExtra;
-      const group = new THREE.Group();
-      const cylGeo = new THREE.CylinderGeometry(radius, radius, length, 12);
-      cylGeo.rotateZ(Math.PI / 2);
-      const mesh = new THREE.Mesh(cylGeo, MATERIALS.logBark);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      group.add(mesh);
-
-      const capGeo = new THREE.CylinderGeometry(radius * 0.92, radius * 0.92, length + 0.01, 12);
-      capGeo.rotateZ(Math.PI / 2);
-      group.add(new THREE.Mesh(capGeo, MATERIALS.logCut));
-
-      group.position.set(x, y, z);
-      group.rotation.y = rotY;
-      scene.add(group);
+      staticLogTransforms.push({ x, y, z, radius, length, rotY });
 
       const body = new CANNON.Body({ mass: 0, material: defaultPhysMat });
       const shape = new CANNON.Cylinder(radius, radius, length, 10);
@@ -1679,7 +1716,7 @@
       const armInst = new THREE.InstancedMesh(armGeo, MATERIALS.rustyMetalBeam, powerPoleCoords.length);
       poleInst.castShadow = true;
       poleInst.receiveShadow = true;
-      armInst.castShadow = true;
+      armInst.castShadow = false;
 
       const dummy = new THREE.Object3D();
       const topPts = [];
@@ -1709,26 +1746,33 @@
       scene.add(poleInst);
       scene.add(armInst);
 
-      // Провода с естественным провисанием
+      // Провода с естественным провисанием — объединены в один LineSegments (1 draw call)
+      const wireSegPts = [];
       for (let i = 0; i < topPts.length - 1; i++) {
         const p1 = topPts[i];
         const p2 = topPts[i + 1];
         [-0.75, 0.75].forEach((side) => {
-          const pts = [];
           const segs = 8;
           const ox1 = Math.cos(p1.rotY) * side;
           const oz1 = -Math.sin(p1.rotY) * side;
           const ox2 = Math.cos(p2.rotY) * side;
           const oz2 = -Math.sin(p2.rotY) * side;
+          let prevPt = null;
           for (let s = 0; s <= segs; s++) {
             const t = s / segs;
             const wx = (p1.x + ox1) + ((p2.x + ox2) - (p1.x + ox1)) * t;
             const wz = (p1.z + oz1) + ((p2.z + oz2) - (p1.z + oz1)) * t;
             const wy = p1.y + (p2.y - p1.y) * t - Math.sin(t * Math.PI) * 0.75;
-            pts.push(new THREE.Vector3(wx, wy, wz));
+            const curPt = new THREE.Vector3(wx, wy, wz);
+            if (prevPt) {
+              wireSegPts.push(prevPt, curPt);
+            }
+            prevPt = curPt;
           }
-          scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), MATERIALS.powerWire));
         });
+      }
+      if (wireSegPts.length > 0) {
+        scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wireSegPts), MATERIALS.powerWire));
       }
     }
     buildPowerLines();
@@ -1865,7 +1909,7 @@
     ].forEach(([jx, jy, jz]) => {
       const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.88, 8), MATERIALS.jackStand);
       stand.position.set(jx, jy, jz);
-      stand.castShadow = true;
+      stand.castShadow = false;
       jackStandsGroup.add(stand);
 
       const jBody = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: defaultPhysMat });
@@ -1981,7 +2025,7 @@
     function createFallbackBatteryMesh() {
       const g = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.22), MATERIALS.batteryCase);
-      body.castShadow = true;
+      body.castShadow = false;
       g.add(body);
       const plus = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.06, 8), MATERIALS.batteryTerminalRed);
       plus.position.set(0.11, 0.14, 0);
@@ -1995,7 +2039,7 @@
     function createFallbackJerrycanMesh() {
       const g = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.44, 0.32), MATERIALS.jerrycanRed);
-      body.castShadow = true;
+      body.castShadow = false;
       g.add(body);
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.07, 8), MATERIALS.rustyMetalBeam);
       cap.position.set(0, 0.24, 0.09);
@@ -2101,6 +2145,102 @@
     const loadStatusEl = document.getElementById('load-status');
     const loadBarFillEl = document.getElementById('load-bar-fill');
 
+    // Проверка атрибута цвета вершин: если все вершины почти белые — удаляем паразитный color-атрибут
+    function sanitizeVertexColors(geometry) {
+      const cAttr = geometry.attributes.color;
+      if (!cAttr) return false;
+      const step = Math.max(1, Math.floor(cAttr.count / 64));
+      let minChannel = 1.0;
+      for (let i = 0; i < cAttr.count; i += step) {
+        const r = cAttr.getX(i);
+        const g = cAttr.getY(i);
+        const b = cAttr.getZ(i);
+        if (r < minChannel) minChannel = r;
+        if (g < minChannel) minChannel = g;
+        if (b < minChannel) minChannel = b;
+      }
+      if (minChannel >= 0.85) {
+        geometry.deleteAttribute('color');
+        return false;
+      }
+      return true;
+    }
+
+    // Исправление материала хвои/стволов low_poly_pine_tree.glb (убирает белые силуэты в тумане)
+    function fixPineTreeMaterial(rawMat, meshName, hasRealVertexColors) {
+      if (!rawMat) return MATERIALS.logBark;
+
+      // Если материал unlit (MeshBasicMaterial) — переводим в MeshStandardMaterial с сохранением текстур
+      let mat;
+      if (rawMat.isMeshStandardMaterial || rawMat.isMeshPhysicalMaterial) {
+        mat = rawMat.clone();
+      } else {
+        mat = new THREE.MeshStandardMaterial({
+          color: rawMat.color ? rawMat.color.clone() : new THREE.Color(0xffffff),
+          map: rawMat.map || null,
+          alphaMap: rawMat.alphaMap || null,
+          transparent: !!rawMat.transparent,
+          alphaTest: rawMat.alphaTest || 0
+        });
+      }
+
+      const label = `${mat.name || ''} ${meshName || ''}`;
+      const col = mat.color || new THREE.Color(0xffffff);
+      const isBrownish = col.r > col.g * 1.15 && col.r > col.b * 1.25;
+      const hasAlphaCue = mat.transparent || mat.alphaTest > 0 || !!mat.alphaMap ||
+        /leaf|leaves|needle|pine|foliage|branch|twig|crown|green|хво|вет/i.test(label);
+      const isTrunk = (!hasAlphaCue && (/trunk|bark|wood|stem|log|ствол|кор/i.test(label) || isBrownish));
+
+      // Убираем засвет от emissive, блеска и отражения яркого неба (главная причина белых ёлок)
+      if (mat.emissive) mat.emissive.setHex(0x000000);
+      mat.emissiveIntensity = 0;
+      mat.emissiveMap = null;
+      mat.metalness = 0.0;
+      mat.metalnessMap = null;
+      mat.roughness = 0.92;
+      mat.roughnessMap = null;
+      mat.envMapIntensity = 0.12;
+      mat.fog = true;
+      mat.blending = THREE.NormalBlending;
+      mat.vertexColors = hasRealVertexColors;
+
+      if (mat.map) {
+        mat.map.colorSpace = THREE.SRGBColorSpace;
+        mat.map.needsUpdate = true;
+      }
+
+      const isTooBright = col.r > 0.82 && col.g > 0.82 && col.b > 0.82;
+
+      if (!isTrunk) {
+        // Жёсткий Cutout / AlphaTest для хвои и веток — корректно работает с туманом и глубиной
+        mat.transparent = false;
+        mat.alphaTest = 0.5;
+        mat.side = THREE.DoubleSide;
+        mat.depthWrite = true;
+
+        if (!mat.map && !hasRealVertexColors) {
+          // Нет диффузной текстуры или только alphaMap — задаём естественный хвойный зелёный
+          mat.color.setHex(0x2f4f2e);
+        } else if (mat.map && !hasRealVertexColors && isTooBright) {
+          // Мягко приглушаем белый множитель поверх текстуры, чтобы хвоя не выгорала на свету
+          mat.color.setHex(0x9fb898);
+        } else if (hasRealVertexColors && isTooBright) {
+          mat.color.setHex(0xc8d2c4);
+        }
+      } else {
+        // Ствол дерева
+        mat.transparent = false;
+        mat.alphaTest = 0;
+        mat.depthWrite = true;
+        if (!mat.map && !hasRealVertexColors && isTooBright) {
+          mat.color.setHex(0x5a402c);
+        }
+      }
+
+      mat.needsUpdate = true;
+      return mat;
+    }
+
     // Универсальный экстрактор прототипа (объединяет матрицы вложенных мешей, ставит пивот в низ-центр)
     function extractPrototypeFromNode(rootNode, targetHeight = null, options = {}) {
       rootNode.updateMatrixWorld(true);
@@ -2119,23 +2259,22 @@
         g.translate(-center.x, -box.min.y, -center.z);
         if (scaleFactor !== 1.0) g.scale(scaleFactor, scaleFactor, scaleFactor);
         if (!g.attributes.normal) g.computeVertexNormals();
+
+        const hasRealVertexColors = options.isFoliage ? sanitizeVertexColors(g) : !!g.attributes.color;
         g.computeBoundingSphere();
 
         const mats = Array.isArray(child.material) ? child.material : [child.material];
         const processedMats = mats.map((m) => {
+          if (options.isFoliage) {
+            return fixPineTreeMaterial(m, child.name, hasRealVertexColors);
+          }
           if (!m) return MATERIALS.rustyMetalBeam;
           const mat = m.clone();
-          if (options.isFoliage) {
-            // Строго Alpha Test / Cutout (alphaTest: 0.5, DoubleSide) вместо дорогой полупрозрачности
-            const hasAlpha = mat.transparent || mat.alphaTest > 0 || !!mat.alphaMap ||
-              /leaf|needle|pine|foliage|branch|twig|хво/i.test((mat.name || '') + ' ' + (child.name || '')) ||
-              !!mat.map;
-            if (hasAlpha) {
-              mat.alphaTest = 0.5;
-              mat.transparent = false;
-              mat.side = THREE.DoubleSide;
-              mat.depthWrite = true;
-            }
+          if (options.isRock) {
+            mat.metalness = 0.0;
+            mat.roughness = Math.max(mat.roughness || 0.85, 0.88);
+            mat.envMapIntensity = 0.2;
+            if (mat.emissive) mat.emissive.setHex(0x000000);
           }
           mat.needsUpdate = true;
           return mat;
@@ -2181,6 +2320,24 @@
       return meshes;
     }
 
+    // Пространственное разбиение InstancedMesh на 4 квадранта (2x2), чтобы фрустум-куллинг и тени отсекали дальние объекты
+    function spawnSpatialInstancedPrototype(proto, transforms, castShadow = true, receiveShadow = true) {
+      if (!proto || transforms.length === 0) return [];
+      const quads = [[], [], [], []];
+      for (let i = 0; i < transforms.length; i++) {
+        const t = transforms[i];
+        const qIdx = (t.x >= 0 ? 1 : 0) + (t.z >= 0 ? 2 : 0);
+        quads[qIdx].push(t);
+      }
+      const out = [];
+      for (let q = 0; q < 4; q++) {
+        if (quads[q].length > 0) {
+          out.push(...spawnInstancedPrototype(proto, quads[q], castShadow, receiveShadow));
+        }
+      }
+      return out;
+    }
+
     // Точки деревни Сосновка вдоль дороги (12 домов: 6 old_house + 6 дом СССР/СНГ)
     const VILLAGE_HOUSES = [
       // Старые деревянные дома (type: 0 -> models/old_house.glb)
@@ -2219,6 +2376,7 @@
       });
     }
     buildVillageYards();
+    flushFencePostsAndLogs();
 
     // Точки расстановки ржавых бочек (гараж, навес, деревня, лесопилка, сопка)
     const BARREL_PLACEMENTS = [
@@ -2342,14 +2500,14 @@
             { geometry: coneGeo, material: new THREE.MeshStandardMaterial({ color: 0x355832, roughness: 0.9 }) }
           ]
         };
-        spawnInstancedPrototype(pineProto, treePlacements, true, true);
+        spawnSpatialInstancedPrototype(pineProto, treePlacements, true, true);
 
         const rockGeo = new THREE.DodecahedronGeometry(0.85, 0);
         rockGeo.translate(0, 0.5, 0);
         const rockProto = {
           parts: [{ geometry: rockGeo, material: new THREE.MeshStandardMaterial({ color: 0x7b7f82, roughness: 0.92 }) }]
         };
-        spawnInstancedPrototype(rockProto, rockPlacements, true, true);
+        spawnSpatialInstancedPrototype(rockProto, rockPlacements, false, true);
       }
 
       if (missingFlags.barrel) {
@@ -2358,7 +2516,7 @@
         const bTransforms = BARREL_PLACEMENTS.map((b, idx) => ({
           x: b.x, y: getTerrainHeight(b.x, b.z), z: b.z, ry: idx * 1.1, s: 1
         }));
-        spawnInstancedPrototype({ parts: [{ geometry: bGeo, material: MATERIALS.rustyMetalTank }] }, bTransforms, true, true);
+        spawnInstancedPrototype({ parts: [{ geometry: bGeo, material: MATERIALS.rustyMetalTank }] }, bTransforms, false, true);
       }
     }
 
@@ -2579,12 +2737,24 @@
         });
       }
 
-      // Собираем прототипы деревьев с принудительным alphaTest: 0.5 и DoubleSide
+      // Предварительный проход traverse по всем мешам деревьев low_poly_pine_tree.glb (фикс альфа-плашек и vertexColors)
+      treeNodes.forEach((tn) => {
+        tn.traverse((child) => {
+          if (!child.isMesh || !child.geometry) return;
+          const hasVC = sanitizeVertexColors(child.geometry);
+          if (Array.isArray(child.material)) {
+            child.material = child.material.map((m) => fixPineTreeMaterial(m, child.name, hasVC));
+          } else {
+            child.material = fixPineTreeMaterial(child.material, child.name, hasVC);
+          }
+        });
+      });
+
+      // Собираем прототипы деревьев с исправленными материалами хвои (transparent=false, alphaTest=0.5, DoubleSide, depthWrite=true)
       const treeProtos = [];
       treeNodes.forEach((tn) => {
         const b = new THREE.Box3().setFromObject(tn);
         const rawH = b.getSize(new THREE.Vector3()).y;
-        // Нормализуем высоту хвойных деревьев в диапазон 7.5..12.5 м с сохранением разброса вариантов
         const targetH = (rawH > 2.5 && rawH < 18) ? rawH * 1.15 : 9.5;
         const proto = extractPrototypeFromNode(tn, targetH, { isFoliage: true });
         if (proto) treeProtos.push(proto);
@@ -2595,29 +2765,29 @@
         const b = new THREE.Box3().setFromObject(rn);
         const rawH = b.getSize(new THREE.Vector3()).y;
         const targetH = (rawH > 0.35 && rawH < 3.5) ? rawH : 1.15;
-        const proto = extractPrototypeFromNode(rn, targetH, { isFoliage: false });
+        const proto = extractPrototypeFromNode(rn, targetH, { isFoliage: false, isRock: true });
         if (proto) rockProtos.push(proto);
       });
 
-      // Распределяем 620 деревьев по всем вариантам из пака -> InstancedMesh
+      // Распределяем 620 деревьев по вариантам в 2x2 пространственных InstancedMesh (куллинг дальних зон + тени)
       if (treeProtos.length > 0) {
         const buckets = treeProtos.map(() => []);
         treePlacements.forEach((tp) => {
           buckets[tp.variant % treeProtos.length].push(tp);
         });
         buckets.forEach((list, idx) => {
-          spawnInstancedPrototype(treeProtos[idx], list, true, true);
+          spawnSpatialInstancedPrototype(treeProtos[idx], list, true, true);
         });
       }
 
-      // Распределяем 220 камней по всем вариантам Icosphere -> InstancedMesh
+      // Распределяем 220 камней по вариантам Icosphere -> InstancedMesh (без castShadow ради 60 FPS)
       if (rockProtos.length > 0) {
         const rBuckets = rockProtos.map(() => []);
         rockPlacements.forEach((rp) => {
           rBuckets[rp.variant % rockProtos.length].push(rp);
         });
         rBuckets.forEach((list, idx) => {
-          spawnInstancedPrototype(rockProtos[idx], list, true, true);
+          spawnSpatialInstancedPrototype(rockProtos[idx], list, false, true);
         });
       }
 
@@ -2660,7 +2830,7 @@
         ry: (idx * 1.43) % (Math.PI * 2),
         s: 0.96 + (idx % 3) * 0.04
       }));
-      spawnInstancedPrototype(proto, transforms, true, true);
+      spawnInstancedPrototype(proto, transforms, false, true);
       return true;
     }
 
@@ -2673,7 +2843,7 @@
         const g = new THREE.Group();
         proto.parts.forEach((p) => {
           const m = new THREE.Mesh(p.geometry, p.material);
-          m.castShadow = true;
+          m.castShadow = false;
           m.receiveShadow = true;
           // Сдвигаем вниз на половину высоты, чтобы в руке и на верстаке канистра стояла ровно по центру
           m.position.y = -0.22;
@@ -2729,7 +2899,7 @@
         g.computeBoundingSphere();
 
         const mesh = new THREE.Mesh(g, srcMesh.material);
-        mesh.castShadow = true;
+        mesh.castShadow = false;
         mesh.receiveShadow = true;
         return mesh;
       }
@@ -3945,6 +4115,7 @@
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
