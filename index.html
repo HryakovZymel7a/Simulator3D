@@ -218,8 +218,8 @@
 
     #held-indicator {
       position: fixed;
-      top: 12px;
-      right: 14px;
+      top: 46px;
+      right: 12px;
       background: rgba(22, 163, 74, 0.85);
       padding: 8px 14px;
       border-radius: 8px;
@@ -390,9 +390,109 @@
     }
 
     #btn-recover {
-      top: 96px;
+      top: 140px;
       border: 2px solid #fca5a5;
       background: #dc2626;
+    }
+
+    #btn-load-crates {
+      position: fixed;
+      top: 96px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: auto;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 800;
+      border-radius: 10px;
+      border: 2px solid #fed7aa;
+      background: #b45309;
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      display: none;
+    }
+
+    /* Компактные шкалы выживания и погоды (видны пешком и в кабине) */
+    #survival-hud {
+      position: fixed;
+      top: 10px;
+      right: 12px;
+      z-index: 28;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 9px;
+      padding: 5px 8px;
+      backdrop-filter: blur(4px);
+      pointer-events: auto;
+    }
+
+    #survival-hud.in-drive {
+      top: 44px;
+      left: 10px;
+      right: auto;
+      padding: 4px 7px;
+      gap: 5px;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .stat-bar {
+      width: 34px;
+      height: 6px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+    }
+
+    .stat-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+
+    #fill-hunger { background: #f59e0b; }
+    #fill-thirst { background: #38bdf8; }
+    #fill-warmth { background: #ef4444; }
+    #fill-energy { background: #4ade80; }
+
+    #btn-weather {
+      margin-left: 2px;
+      padding: 3px 7px;
+      font-size: 10px;
+      font-weight: 800;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(30, 41, 59, 0.9);
+      color: #fde68a;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    #sleep-fade {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: #05070a;
+      opacity: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fde68a;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      transition: opacity 0.45s ease;
     }
 
     /* Всплывающая подсказка по центру сверху */
@@ -507,8 +607,8 @@
   <div id="start-screen">
     <h1>Шишига 66: Гараж и Бездорожье</h1>
     <p>
-      1. Соберите ГАЗ-66 в гараже: поставьте аккумулятор, переднее колесо и залейте солярку.<br>
-      2. Выезжайте на карту 500×500 м: деревня Сосновка, лесопилка с брёвнами, два грязевых брода и горный серпантин на сопку.
+      1. Соберите ГАЗ-66 в гараже и загляните в дом игрока рядом: стол с едой и водой, печь и кровать.<br>
+      2. Возите брёвна и физические ящики по карте 500×500 м: деревня Сосновка, плиты ПАГ, лесопилка, броды и сопка.
     </p>
     <div id="load-box">
       <div id="load-status">Загрузка 3D-ассетов и мира 500×500 м...</div>
@@ -521,6 +621,16 @@
   <div id="crosshair"></div>
   <div id="joystick-base"><div id="joystick-nub"></div></div>
   <div id="toast-msg"></div>
+  <div id="sleep-fade">Вы спите до ясного утра...</div>
+
+  <!-- Шкалы выживания и погода -->
+  <div id="survival-hud">
+    <div class="stat-item" title="Голод"><span>🍖</span><div class="stat-bar"><div id="fill-hunger" class="stat-fill"></div></div></div>
+    <div class="stat-item" title="Жажда"><span>💧</span><div class="stat-bar"><div id="fill-thirst" class="stat-fill"></div></div></div>
+    <div class="stat-item" title="Тепло"><span>🔥</span><div class="stat-bar"><div id="fill-warmth" class="stat-fill"></div></div></div>
+    <div class="stat-item" title="Бодрость"><span>⚡</span><div class="stat-bar"><div id="fill-energy" class="stat-fill"></div></div></div>
+    <button id="btn-weather" title="Сменить погоду">☀ ЯСНО</button>
+  </div>
 
   <!-- ФАЗА 1: HUD Пешком -->
   <div id="walk-hud">
@@ -556,6 +666,7 @@
     </div>
 
     <button id="btn-load-cargo">ЗАГРУЗИТЬ БРЁВНА</button>
+    <button id="btn-load-crates">ЗАГРУЗИТЬ ЯЩИКИ</button>
     <button id="btn-recover">ПОСТАВИТЬ НА КОЛЁСА</button>
 
     <div class="steer-pad">
@@ -572,6 +683,7 @@
   <script type="module">
     import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { Sky } from 'three/addons/objects/Sky.js';
     import * as CANNON from 'cannon-es';
 
     // =========================================================================
@@ -611,8 +723,10 @@
       { name: 'ГЛУБОКИЙ БРОД', x: -124, z: 100, halfX: 11.0, halfZ: 15.0, rot: -0.45 }
     ];
 
-    const SAWMILL_ZONE = { x: 62, z: 28, radius: 7.5 };
-    const HILLTOP_ZONE = { x: -62, z: 174, radius: 8.5 };
+    const BASE_CARGO_ZONE = { x: 0, z: 5.5, radius: 9.5 };
+    const SAWMILL_ZONE = { x: 62, z: 28, radius: 8.5 };
+    const VILLAGE_CARGO_ZONE = { x: 72, z: 132, radius: 11.0 };
+    const HILLTOP_ZONE = { x: -62, z: 174, radius: 9.0 };
 
     function smoothstep(edge0, edge1, x) {
       const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -671,9 +785,9 @@
         h += t * (28.0 + 6.5 * Math.sin(x * 0.048) * Math.cos(z * 0.048));
       }
 
-      // Ровная площадка стартовой базы и гаража (Y = 0)
-      const dGar = Math.hypot((x - 0) * 0.85, (z - (-4)) * 0.65);
-      const wGar = 1.0 - smoothstep(22, 56, dGar);
+      // Ровная площадка стартовой базы: гараж + дом игрока (-15.5, -7.5) + двор (Y = 0)
+      const dGar = Math.hypot((x - (-4)) * 0.72, (z - (-4)) * 0.68);
+      const wGar = 1.0 - smoothstep(24, 58, dGar);
       h = h * (1 - wGar) + 0.0 * wGar;
 
       // Ближняя грязевая яма (0, 43) -> плавное углубление -0.35 м
@@ -749,7 +863,8 @@
     const texRustCab = loadTex('textures/rust_coarse_01_diff_1k.jpg', 1, 1);
     const texPlanksTruck = loadTex('textures/weathered_plank_siding_diff_1k.jpg', 2, 1);
     const texPlanksFence = loadTex('textures/weathered_plank_siding_diff_1k.jpg', 3, 1);
-    const texForestGround = loadTex('textures/brown_mud_leaves_01_diff_1k.jpg', 48, 48);
+    const texForestGround = loadTex('textures/forrest_ground_01_diff_1k.jpg', 44, 44);
+    const texForestLeaves = loadTex('textures/forest_leaves_02_diffuse_1k.jpg', 2, 2);
     const texDirtRoad = loadTex('textures/brown_mud_03_diff_1k.jpg', 1, 1);
     const texMudPit = loadTex('textures/brown_mud_03_diff_1k.jpg', 2, 4);
     const texTireRubber = loadTex('textures/rubber_tiles_diff_1k.jpg', 4, 1);
@@ -881,11 +996,44 @@
         roughness: 0.3, transparent: true, opacity: 0.48, depthWrite: false
       }),
 
-      // Рельеф 500x500м, дороги, грязь, брёвна, ЛЭП, склад
+      // Рельеф 500x500м (светлая лесная земля со мхом + лесная подстилка вдоль обочин), дороги, грязь
       terrainSurface: new THREE.MeshStandardMaterial({
-        map: texForestGround, bumpMap: texForestGround, bumpScale: 0.06,
+        map: texForestGround, bumpMap: texForestGround, bumpScale: 0.05,
         vertexColors: true, roughness: 0.94, metalness: 0.02
       }),
+      forestLeavesPatch: new THREE.MeshStandardMaterial({
+        map: texForestLeaves, bumpMap: texForestLeaves, bumpScale: 0.04,
+        color: 0xd8d2c5, roughness: 0.95, metalness: 0.02,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+      }),
+      // Материалы дома игрока (интерьер, печь, еда, вода, кровать)
+      houseWallOuter: new THREE.MeshStandardMaterial({
+        map: texPlanksFence, bumpMap: texPlanksFence, bumpScale: 0.05,
+        color: 0xcab394, roughness: 0.88, metalness: 0.03
+      }),
+      houseWallInner: new THREE.MeshStandardMaterial({
+        map: texPlanksTruck, bumpMap: texPlanksTruck, bumpScale: 0.03,
+        color: 0xdecbb0, roughness: 0.86, metalness: 0.02
+      }),
+      houseFloorWood: new THREE.MeshStandardMaterial({
+        map: texPlanksTruck, bumpMap: texPlanksTruck, bumpScale: 0.04,
+        color: 0xb8966e, roughness: 0.85, metalness: 0.03
+      }),
+      houseDoorWood: new THREE.MeshStandardMaterial({
+        map: texPlanksTruck, bumpMap: texPlanksTruck, bumpScale: 0.04,
+        color: 0x8f6642, roughness: 0.82, metalness: 0.05
+      }),
+      stoveBrick: new THREE.MeshStandardMaterial({
+        map: texGarageBrickPillar, bumpMap: texGarageBrickPillar, bumpScale: 0.05,
+        color: 0xdcd2c8, roughness: 0.92, metalness: 0.04
+      }),
+      stoveFirebox: new THREE.MeshStandardMaterial({
+        color: 0x261a14, emissive: 0xff5a12, emissiveIntensity: 0.0, roughness: 0.6
+      }),
+      bedBlanket: new THREE.MeshStandardMaterial({ color: 0x3b6e5c, roughness: 0.9, metalness: 0.02 }),
+      bedPillow: new THREE.MeshStandardMaterial({ color: 0xeae6dc, roughness: 0.9, metalness: 0.02 }),
+      foodBread: new THREE.MeshStandardMaterial({ color: 0xc98a42, roughness: 0.85, metalness: 0.02 }),
+      waterBottle: new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.82 }),
       dirtRoadRibbon: new THREE.MeshStandardMaterial({
         map: texDirtRoad, bumpMap: texDirtRoad, bumpScale: 0.05,
         color: 0xcabaa5, roughness: 0.9, metalness: 0.02,
@@ -1065,6 +1213,70 @@
         setTimeout(() => { if (onDone) onDone(); }, 620);
       }
 
+      playEat() {
+        if (!this.initialized) return;
+        const now = this.ctx.currentTime;
+        for (let i = 0; i < 3; i++) {
+          const t = now + i * 0.14;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(160 + i * 25, t);
+          osc.frequency.exponentialRampToValueAtTime(70, t + 0.08);
+          gain.gain.setValueAtTime(0.16, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.1);
+        }
+      }
+
+      playFireLight() {
+        if (!this.initialized) return;
+        const now = this.ctx.currentTime;
+        const bufSize = Math.floor(this.ctx.sampleRate * 0.35);
+        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buf;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(420, now);
+        filter.frequency.exponentialRampToValueAtTime(1100, now + 0.3);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+
+      setRainVolume(level) {
+        if (!this.initialized) return;
+        if (!this.rainGain) {
+          const bufSize = this.ctx.sampleRate * 2;
+          const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+          const srcNode = this.ctx.createBufferSource();
+          srcNode.buffer = buf;
+          srcNode.loop = true;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 1150;
+          this.rainGain = this.ctx.createGain();
+          this.rainGain.gain.value = 0.0;
+          srcNode.connect(filter);
+          filter.connect(this.rainGain);
+          this.rainGain.connect(this.ctx.destination);
+          srcNode.start();
+        }
+        this.rainGain.gain.setTargetAtTime(Math.max(0, Math.min(0.11, level)), this.ctx.currentTime, 0.25);
+      }
+
       updateEngine(isRunning, rpmNorm) {
         if (!this.initialized) return;
         const now = this.ctx.currentTime;
@@ -1153,8 +1365,40 @@
     scene.add(ambientLight);
 
     // Солнце с динамически следующей за игроком зоной теней 1024x1024 по всей карте 500x500 м
-    const sunOffset = new THREE.Vector3(38, 54, 42);
-    const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.45);
+    // Реалистичное небо THREE.Sky + система погоды (Ясно / Дождь)
+    const sky = new Sky();
+    sky.scale.setScalar(1200);
+    scene.add(sky);
+
+    const weatherState = {
+      isRain: false,
+      timeOfDay: 10.5, // часы (0..24)
+      autoTimer: 0
+    };
+
+    // Частицы дождя вокруг игрока/машины (1 Draw Call, без теней — 60 FPS)
+    const RAIN_COUNT = 420;
+    const rainPositions = new Float32Array(RAIN_COUNT * 6);
+    const rainSeeds = [];
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      rainSeeds.push({
+        ox: (Math.random() - 0.5) * 34,
+        oy: Math.random() * 20,
+        oz: (Math.random() - 0.5) * 34,
+        spd: 17 + Math.random() * 6
+      });
+    }
+    const rainGeo = new THREE.BufferGeometry();
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+    const rainMat = new THREE.LineBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.42 });
+    const rainLines = new THREE.LineSegments(rainGeo, rainMat);
+    rainLines.frustumCulled = false;
+    rainLines.visible = false;
+    scene.add(rainLines);
+
+    // Один DirectionalLight с мягкими тенями PCFSoftShadowMap 1024x1024 в радиусе 40 м вокруг игрока
+    const sunOffset = new THREE.Vector3(38, 52, 42);
+    const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.5);
     sunLight.position.copy(sunOffset);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 1024;
@@ -1162,14 +1406,94 @@
     sunLight.shadow.bias = -0.0005;
     sunLight.shadow.normalBias = 0.04;
     sunLight.shadow.camera.near = 5;
-    sunLight.shadow.camera.far = 180;
-    const SHADOW_EXTENT = 46;
+    sunLight.shadow.camera.far = 175;
+    const SHADOW_EXTENT = 40;
     sunLight.shadow.camera.left = -SHADOW_EXTENT;
     sunLight.shadow.camera.right = SHADOW_EXTENT;
     sunLight.shadow.camera.top = SHADOW_EXTENT;
     sunLight.shadow.camera.bottom = -SHADOW_EXTENT;
     scene.add(sunLight);
     scene.add(sunLight.target);
+
+    const _sunDir = new THREE.Vector3();
+    function applySkyAndWeather() {
+      const uniforms = sky.material.uniforms;
+      const isRain = weatherState.isRain;
+      // Угол солнца по времени суток (днём высоко, на закате ниже)
+      const dayPhase = (weatherState.timeOfDay - 6) / 12; // 0 в 6:00, 0.5 в 12:00, 1 в 18:00
+      const elevationDeg = Math.max(4, Math.sin(Math.max(0.05, Math.min(0.95, dayPhase)) * Math.PI) * 38);
+      const phi = THREE.MathUtils.degToRad(90 - elevationDeg);
+      const theta = THREE.MathUtils.degToRad(42);
+      _sunDir.setFromSphericalCoords(1, phi, theta);
+      uniforms['sunPosition'].value.copy(_sunDir);
+
+      sunOffset.copy(_sunDir).multiplyScalar(72);
+      if (sunOffset.y < 18) sunOffset.y = 18;
+
+      if (isRain) {
+        uniforms['turbidity'].value = 11.5;
+        uniforms['rayleigh'].value = 0.45;
+        uniforms['mieCoefficient'].value = 0.012;
+        uniforms['mieDirectionalG'].value = 0.65;
+        scene.fog.color.setHex(0x7c8a94);
+        scene.fog.density = 0.0086;
+        sunLight.intensity = 0.72;
+        sunLight.color.setHex(0xd4dfe8);
+        hemiLight.intensity = 0.95;
+        ambientLight.intensity = 0.36;
+        rainLines.visible = true;
+      } else {
+        uniforms['turbidity'].value = 2.8;
+        uniforms['rayleigh'].value = 1.35;
+        uniforms['mieCoefficient'].value = 0.004;
+        uniforms['mieDirectionalG'].value = 0.80;
+        scene.fog.color.setHex(0xa8bcc8);
+        scene.fog.density = 0.0062;
+        sunLight.intensity = 1.55;
+        sunLight.color.setHex(0xfff4de);
+        hemiLight.intensity = 1.28;
+        ambientLight.intensity = 0.42;
+        rainLines.visible = false;
+      }
+
+      const btnW = document.getElementById('btn-weather');
+      if (btnW) {
+        const hh = Math.floor(weatherState.timeOfDay) % 24;
+        const mm = Math.floor((weatherState.timeOfDay % 1) * 60);
+        const timeStr = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        btnW.textContent = isRain ? `🌧 ${timeStr}` : `☀ ${timeStr}`;
+      }
+    }
+    applySkyAndWeather();
+
+    function updateRainParticles(dt, cx, cy, cz, insideShelter) {
+      if (!weatherState.isRain) {
+        audio.setRainVolume(0);
+        return;
+      }
+      audio.setRainVolume(insideShelter ? 0.025 : 0.075);
+      const posAttr = rainGeo.attributes.position;
+      for (let i = 0; i < RAIN_COUNT; i++) {
+        const s = rainSeeds[i];
+        s.oy -= s.spd * dt;
+        if (s.oy < -2.0) {
+          s.oy = 17.5 + Math.random() * 3.0;
+          s.ox = (Math.random() - 0.5) * 34;
+          s.oz = (Math.random() - 0.5) * 34;
+        }
+        const x = cx + s.ox;
+        const y = cy + s.oy;
+        const z = cz + s.oz;
+        const idx = i * 6;
+        rainPositions[idx]     = x;
+        rainPositions[idx + 1] = y;
+        rainPositions[idx + 2] = z;
+        rainPositions[idx + 3] = x - 0.14;
+        rainPositions[idx + 4] = y - 0.72;
+        rainPositions[idx + 5] = z - 0.10;
+      }
+      posAttr.needsUpdate = true;
+    }
 
     function updateSunShadowFocus(fx, fy, fz) {
       // Квантование позиции теневой камеры убирает мерцание теней при движении
@@ -1339,10 +1663,10 @@
 
       const posAttr = geo.attributes.position;
       const colors = new Float32Array(posAttr.count * 3);
-      const colForest = new THREE.Color(0x9ea87a);
-      const colHigh = new THREE.Color(0xb8b29b);
-      const colRoadEdge = new THREE.Color(0xbfa78a);
-      const colMud = new THREE.Color(0x6b5642);
+      const colForest = new THREE.Color(0xd5dec8);
+      const colHigh = new THREE.Color(0xd2d4c8);
+      const colRoadEdge = new THREE.Color(0xc2baaa);
+      const colMud = new THREE.Color(0x6e5b48);
       const tmpCol = new THREE.Color();
 
       for (let i = 0; i < posAttr.count; i++) {
@@ -1479,6 +1803,66 @@
       });
     }
     buildMudPits();
+
+    // Обочины и лесные поляны с текстурой forest_leaves_02_diffuse_1k.jpg (1 объединённый меш = 1 Draw Call)
+    function buildForestLeafLitterPatches() {
+      const patchRng = createRng(20261203);
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      let vOff = 0;
+
+      for (let attempt = 0; attempt < 420 && vOff < 95 * 9; attempt++) {
+        const px = (patchRng() * 2 - 1) * 215;
+        const pz = (patchRng() * 2 - 1) * 215;
+        if (px > -24 && px < 18 && pz > -20 && pz < 14) continue; // не кладём на двор базы
+        const rd = getMinRoadDistance(px, pz);
+        if (rd < 5.0 || rd > 26.0) continue; // вдоль лесных обочин и опушек
+        if (isPointInMud(px, pz)) continue;
+
+        const halfW = 3.2 + patchRng() * 3.8;
+        const halfD = 3.2 + patchRng() * 3.8;
+        const ang = patchRng() * Math.PI * 2;
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+
+        // 3x3 сетка на каждую полянку для аккуратного облегания холмов
+        for (let iz = -1; iz <= 1; iz++) {
+          for (let ix = -1; ix <= 1; ix++) {
+            const lx = ix * halfW;
+            const lz = iz * halfD;
+            const wx = px + lx * ca - lz * sa;
+            const wz = pz + lx * sa + lz * ca;
+            const edgeLift = (ix === 0 && iz === 0) ? 0.065 : 0.025;
+            positions.push(wx, getTerrainHeight(wx, wz) + edgeLift, wz);
+            uvs.push((ix + 1) * 0.5, (iz + 1) * 0.5);
+          }
+        }
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 2; c++) {
+            const a = vOff + r * 3 + c;
+            const b = a + 1;
+            const d = a + 3;
+            const e = d + 1;
+            indices.push(a, d, b, b, d, e);
+          }
+        }
+        vOff += 9;
+      }
+
+      if (vOff > 0) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, MATERIALS.forestLeavesPatch);
+        mesh.receiveShadow = true;
+        mesh.castShadow = false;
+        scene.add(mesh);
+      }
+    }
+    buildForestLeafLitterPatches();
 
     // =========================================================================
     // 6. СТАРТОВАЯ БАЗА / ГАРАЖ, НАВЕС ИЗ ПРОФНАСТИЛА, СКЛАД, БРЁВНА И ЛЭП
@@ -1627,12 +2011,189 @@
       }
     }
 
-    // Периметр стартовой базы с широким выездом
-    addFenceRun(-12.5, -17.0,  13.5, -17.0);
-    addFenceRun( 13.5, -17.0,  13.5,   7.5);
-    addFenceRun(-12.5, -17.0, -12.5,   7.5);
-    addFenceRun(  6.2,   7.5,  13.5,   7.5);
-    addFenceRun(-12.5,   7.5,  -6.2,   7.5);
+    // Периметр стартовой базы (расширен под дом игрока слева/справа от гаража)
+    addFenceRun(-22.5, -17.0,  13.5, -17.0);
+    addFenceRun( 13.5, -17.0,  13.5,   8.0);
+    addFenceRun(-22.5, -17.0, -22.5,   8.0);
+    addFenceRun(  6.2,   8.0,  13.5,   8.0);
+    addFenceRun(-22.5,   8.0,  -6.2,   8.0);
+
+    // =========================================================================
+    // 6B. ДОМ ИГРОКА С ВХОДОМ ВНУТРЬ (СТОЛ С ЕДОЙ/ВОДОЙ, ПЕЧЬ И КРОВАТЬ)
+    // Координаты дома: X от -19.5 до -11.5 (ширина 8м), Z от -11.5 до -3.5 (глубина 8м)
+    // Входная дверь на стене X = -11.5, центр проёма Z = -7.5 (смотрит во двор к гаражу)
+    // =========================================================================
+    const HOUSE_BOUNDS = { minX: -19.5, maxX: -11.5, minZ: -11.5, maxZ: -3.5 };
+    const houseInteractables = [];
+
+    const houseState = {
+      doorOpen: false,
+      doorAngle: 0,
+      doorPivot: null,
+      stoveLit: false,
+      stoveBurnLeft: 0,
+      stoveLight: null
+    };
+
+    function buildPlayerHouse() {
+      // Фундамент и деревянный пол внутри
+      const hFloor = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.14, 8.2), MATERIALS.houseFloorWood);
+      hFloor.position.set(-15.5, 0.05, -7.5);
+      hFloor.receiveShadow = true;
+      scene.add(hFloor);
+
+      // Крыльцо перед дверью
+      const porch = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 2.4), MATERIALS.workbenchWood);
+      porch.position.set(-10.7, 0.04, -7.5);
+      porch.receiveShadow = true;
+      scene.add(porch);
+
+      // Стены дома (высота 3.2 м)
+      // Задняя стена (X = -19.5)
+      addStaticBox(0.28, 3.2, 8.2, -19.5, 1.65, -7.5, MATERIALS.houseWallOuter);
+      // Дальняя боковая стена (Z = -11.5)
+      addStaticBox(8.2, 3.2, 0.28, -15.5, 1.65, -11.5, MATERIALS.houseWallOuter);
+      // Передняя боковая стена с окном (Z = -3.5)
+      addStaticBox(2.8, 3.2, 0.28, -18.1, 1.65, -3.5, MATERIALS.houseWallOuter);
+      addStaticBox(2.8, 3.2, 0.28, -12.9, 1.65, -3.5, MATERIALS.houseWallOuter);
+      addStaticBox(2.6, 1.05, 0.28, -15.5, 0.55, -3.5, MATERIALS.houseWallOuter);
+      addStaticBox(2.6, 0.85, 0.28, -15.5, 2.82, -3.5, MATERIALS.houseWallOuter, 0, 0, 0, true, false);
+      const winGlass = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.32, 0.05), MATERIALS.truckGlass);
+      winGlass.position.set(-15.5, 1.72, -3.5);
+      scene.add(winGlass);
+
+      // Фасадная стена с дверным проёмом (X = -11.5; проём Z = -8.25 .. -6.75, ширина 1.5 м!)
+      addStaticBox(0.28, 3.2, 3.3, -11.5, 1.65, -9.9, MATERIALS.houseWallOuter);
+      addStaticBox(0.28, 3.2, 3.3, -11.5, 1.65, -5.1, MATERIALS.houseWallOuter);
+      addStaticBox(0.28, 0.85, 1.7, -11.5, 2.82, -7.5, MATERIALS.houseWallOuter, 0, 0, 0, true, false);
+
+      // Внутренняя светлая обшивка и потолок
+      const ceiling = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.12, 8.0), MATERIALS.houseWallInner);
+      ceiling.position.set(-15.5, 3.22, -7.5);
+      scene.add(ceiling);
+
+      // Двускатная крыша из профнастила + козырёк над крыльцом
+      addStaticBox(4.9, 0.18, 8.8, -17.6, 3.92, -7.5, MATERIALS.corrugatedWornRoof, 0, 0,  0.34, true, false);
+      addStaticBox(4.9, 0.18, 8.8, -13.4, 3.92, -7.5, MATERIALS.corrugatedWornRoof, 0, 0, -0.34, true, false);
+      addStaticBox(1.8, 0.12, 2.8, -10.6, 2.75, -7.5, MATERIALS.corrugatedWornCanopy, 0, 0, -0.18, false, false);
+
+      // Уютный свет внутри дома
+      const houseLamp = new THREE.PointLight(0xffcf86, 3.4, 13, 1.35);
+      houseLamp.position.set(-15.4, 2.95, -7.5);
+      scene.add(houseLamp);
+      const houseBulb = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 8), MATERIALS.lampBulb);
+      houseBulb.position.set(-15.4, 3.05, -7.5);
+      scene.add(houseBulb);
+
+      // Интерактивная входная дверь на петлях (X = -11.5, петля на Z = -6.82)
+      const doorPivot = new THREE.Group();
+      doorPivot.position.set(-11.5, 0.08, -6.82);
+      scene.add(doorPivot);
+      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.10, 2.26, 1.36), MATERIALS.houseDoorWood);
+      doorLeaf.position.set(0, 1.13, -0.68);
+      doorLeaf.castShadow = false;
+      doorLeaf.receiveShadow = true;
+      doorPivot.add(doorLeaf);
+      const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.16), MATERIALS.rustyMetalBeam);
+      doorHandle.position.set(0, 1.05, -1.16);
+      doorPivot.add(doorHandle);
+      const doorHit = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.25, 1.45), new THREE.MeshBasicMaterial({ visible: false }));
+      doorHit.position.set(0, 1.12, -0.68);
+      doorHit.userData = { interactType: 'house_door' };
+      doorPivot.add(doorHit);
+      houseInteractables.push(doorHit);
+      houseState.doorPivot = doorPivot;
+
+      // 1) СТОЛ С ЕДОЙ И ВОДОЙ в правом дальнем углу (-13.8, 0, -9.8)
+      const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 1.0), MATERIALS.workbenchWood);
+      tableTop.position.set(-13.8, 0.84, -9.8);
+      tableTop.receiveShadow = true;
+      scene.add(tableTop);
+      [[-14.55, -10.2], [-13.05, -10.2], [-14.55, -9.4], [-13.05, -9.4]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.08), MATERIALS.houseDoorWood);
+        leg.position.set(lx, 0.42, lz);
+        scene.add(leg);
+      });
+      registerWalkBox(-13.8, -9.8, 1.75, 1.05, 0);
+
+      // Еда (буханка хлеба + банка тушёнки)
+      const foodGroup = new THREE.Group();
+      foodGroup.position.set(-14.15, 0.96, -9.75);
+      const bread = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.18), MATERIALS.foodBread);
+      foodGroup.add(bread);
+      const tinCan = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 10), MATERIALS.rustyMetalBeam);
+      tinCan.position.set(0.24, -0.02, 0.06);
+      foodGroup.add(tinCan);
+      const foodHit = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshBasicMaterial({ visible: false }));
+      foodHit.userData = { interactType: 'eat' };
+      foodGroup.add(foodHit);
+      scene.add(foodGroup);
+      houseInteractables.push(foodHit);
+
+      // Вода (бутыль и кружка)
+      const waterGroup = new THREE.Group();
+      waterGroup.position.set(-13.35, 1.02, -9.75);
+      const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.30, 10), MATERIALS.waterBottle);
+      waterGroup.add(bottle);
+      const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.11, 10), MATERIALS.rustyMetalBeam);
+      mug.position.set(-0.18, -0.09, 0.08);
+      waterGroup.add(mug);
+      const waterHit = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshBasicMaterial({ visible: false }));
+      waterHit.userData = { interactType: 'drink' };
+      waterGroup.add(waterHit);
+      scene.add(waterGroup);
+      houseInteractables.push(waterHit);
+
+      // 2) ПЕЧЬ (кирпичная печка + дымоход + топка) в левом дальнем углу (-18.1, 0, -9.6)
+      const stoveBody = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.85, 1.35), MATERIALS.stoveBrick);
+      stoveBody.position.set(-18.1, 1.00, -9.6);
+      stoveBody.receiveShadow = true;
+      scene.add(stoveBody);
+      registerWalkBox(-18.1, -9.6, 1.45, 1.45, 0);
+
+      const stovePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.8, 8), MATERIALS.rustyMetalBeam);
+      stovePipe.position.set(-18.1, 3.25, -9.6);
+      scene.add(stovePipe);
+
+      // Чугунная дверца/топка печи (смотрит в +X)
+      const firebox = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.48), MATERIALS.stoveFirebox);
+      firebox.position.set(-17.42, 0.72, -9.6);
+      scene.add(firebox);
+
+      const stoveLight = new THREE.PointLight(0xff6b1a, 0, 9.5, 1.5);
+      stoveLight.position.set(-16.9, 0.85, -9.6);
+      scene.add(stoveLight);
+      houseState.stoveLight = stoveLight;
+
+      const stoveHit = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.9, 1.65), new THREE.MeshBasicMaterial({ visible: false }));
+      stoveHit.position.set(-18.0, 1.0, -9.6);
+      stoveHit.userData = { interactType: 'stove' };
+      scene.add(stoveHit);
+      houseInteractables.push(stoveHit);
+
+      // 3) КРОВАТЬ в ближнем левом углу (-17.8, 0, -5.1)
+      const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.36, 1.15), MATERIALS.houseDoorWood);
+      bedFrame.position.set(-17.8, 0.30, -5.1);
+      bedFrame.receiveShadow = true;
+      scene.add(bedFrame);
+      const bedHead = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.92, 1.18), MATERIALS.houseDoorWood);
+      bedHead.position.set(-18.85, 0.56, -5.1);
+      scene.add(bedHead);
+      const bedMattress = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.22, 1.04), MATERIALS.bedBlanket);
+      bedMattress.position.set(-17.78, 0.58, -5.1);
+      scene.add(bedMattress);
+      const bedPillow = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.72), MATERIALS.bedPillow);
+      bedPillow.position.set(-18.52, 0.74, -5.1);
+      scene.add(bedPillow);
+      registerWalkBox(-17.8, -5.1, 2.2, 1.2, 0);
+
+      const bedHit = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.1, 1.35), new THREE.MeshBasicMaterial({ visible: false }));
+      bedHit.position.set(-17.8, 0.65, -5.1);
+      bedHit.userData = { interactType: 'bed' };
+      scene.add(bedHit);
+      houseInteractables.push(bedHit);
+    }
+    buildPlayerHouse();
 
     // Полоса препятствий из брёвен на выезде из базы (Z = 12..23) — визуал через InstancedMesh, физика без изменений
     function createLogObstacle(x, z, radius, length, rotY = 0, yExtra = 0) {
@@ -1709,6 +2270,10 @@
       [35, 108], [66, 126], [102, 130], [138, 118], [156, 86], [148, 44]
     ];
 
+    const powerPoleTransforms = [];
+    const fallbackPowerPolesGroup = new THREE.Group();
+    scene.add(fallbackPowerPolesGroup);
+
     function buildPowerLines() {
       const poleGeo = new THREE.CylinderGeometry(0.14, 0.21, 8.4, 7);
       const armGeo = new THREE.BoxGeometry(1.9, 0.14, 0.14);
@@ -1727,6 +2292,8 @@
         if (idx < powerPoleCoords.length - 1) {
           rotY = Math.atan2(powerPoleCoords[idx + 1][0] - px, powerPoleCoords[idx + 1][1] - pz);
         }
+        powerPoleTransforms.push({ x: px, y: py - 0.15, z: pz, ry: rotY, s: 1 });
+
         dummy.position.set(px, py + 4.1, pz);
         dummy.rotation.set(0, rotY, 0);
         dummy.scale.set(1, 1, 1);
@@ -1737,14 +2304,14 @@
         dummy.updateMatrix();
         armInst.setMatrixAt(idx, dummy.matrix);
 
-        topPts.push({ x: px, y: py + 7.58, z: pz, rotY });
-        spatialObstacles.push({ x: px, y: py, z: pz, radius: 0.24, height: 8.2, kind: 'cylinder' });
+        topPts.push({ x: px, y: py + 7.65, z: pz, rotY });
+        spatialObstacles.push({ x: px, y: py, z: pz, radius: 0.28, height: 8.2, kind: 'cylinder' });
       });
 
       poleInst.instanceMatrix.needsUpdate = true;
       armInst.instanceMatrix.needsUpdate = true;
-      scene.add(poleInst);
-      scene.add(armInst);
+      fallbackPowerPolesGroup.add(poleInst);
+      fallbackPowerPolesGroup.add(armInst);
 
       // Провода с естественным провисанием — объединены в один LineSegments (1 draw call)
       const wireSegPts = [];
@@ -1823,13 +2390,13 @@
     addFallbackPart(2.15, 0.24, 0.18, 0, -0.1, 2.42, MATERIALS.truckChassis);
     addFallbackPart(1.96, 0.16, 0.12, 0, 0.08, -2.36, MATERIALS.truckChassis);
     addFallbackPart(2.06, 0.72, 1.52, 0, 0.45, 1.60, MATERIALS.truckCab);
-    addFallbackPart(2.06, 0.16, 1.48, 0, 1.66, 1.56, MATERIALS.truckCab);
-    addFallbackPart(2.10, 0.06, 0.22, 0, 1.62, 2.34, MATERIALS.truckCabDark, 0.18, 0, 0);
-    addFallbackPart(0.14, 0.78, 1.45, 0.96, 1.20, 1.56, MATERIALS.truckCab);
-    addFallbackPart(0.14, 0.78, 1.45, -0.96, 1.20, 1.56, MATERIALS.truckCab);
-    addFallbackPart(2.04, 0.78, 0.14, 0, 1.20, 0.88, MATERIALS.truckCab);
-    addFallbackPart(1.82, 0.72, 0.05, 0, 1.22, 2.29, MATERIALS.truckGlass, -0.10, 0, 0);
-    addFallbackPart(1.15, 0.42, 0.08, 0, 0.42, 2.37, MATERIALS.truckCabDark);
+    addFallbackPart(2.06, 0.16, 1.48, 0, 1.84, 1.56, MATERIALS.truckCab);
+    addFallbackPart(2.10, 0.06, 0.22, 0, 1.80, 2.34, MATERIALS.truckCabDark, 0.18, 0, 0);
+    addFallbackPart(0.14, 0.96, 1.45, 0.96, 1.29, 1.56, MATERIALS.truckCab);
+    addFallbackPart(0.14, 0.96, 1.45, -0.96, 1.29, 1.56, MATERIALS.truckCab);
+    addFallbackPart(2.04, 0.96, 0.14, 0, 1.29, 0.88, MATERIALS.truckCab);
+    addFallbackPart(1.82, 0.88, 0.05, 0, 1.32, 2.29, MATERIALS.truckGlass, -0.10, 0, 0);
+    addFallbackPart(1.15, 0.42, 0.08, 0, 0.24, 2.37, MATERIALS.truckCabDark);
     addFallbackPart(1.86, 0.36, 0.42, 0, 0.68, 2.08, MATERIALS.truckCabDark);
     addFallbackPart(2.16, 0.12, 3.14, 0, 0.26, -0.82, MATERIALS.truckBedWood);
     addFallbackPart(0.10, 0.58, 3.14, 1.06, 0.60, -0.82, MATERIALS.truckBedWood);
@@ -1838,54 +2405,78 @@
     addFallbackPart(2.16, 0.72, 0.10, 0, 0.68, 0.72, MATERIALS.truckBedWood);
     addFallbackPart(0.48, 0.42, 0.75, -0.82, -0.04, 0.25, MATERIALS.truckChassis);
 
-    // Руль (остаётся рабочим в виде от 1-го лица)
+    // Руль (аккуратно ниже линии глаз водителя, чтобы не перекрывать дорогу)
     const steeringPivot = new THREE.Group();
-    steeringPivot.position.set(0.48, 1.04, 1.94);
-    steeringPivot.rotation.x = -0.52;
+    steeringPivot.position.set(0.44, 0.96, 1.82);
+    steeringPivot.rotation.x = -0.58;
+    steeringPivot.scale.setScalar(0.86);
     truckGroup.add(steeringPivot);
-    steeringPivot.add(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.028, 10, 24), MATERIALS.steeringWheel));
-    steeringPivot.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.035, 0.025), MATERIALS.steeringWheel));
+    steeringPivot.add(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.026, 10, 24), MATERIALS.steeringWheel));
+    steeringPivot.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.032, 0.024), MATERIALS.steeringWheel));
 
-    // Передние фары + SpotLight + конусы света
+    // Большие круглые фары ГАЗ-66 (установлены строго в центрах круглых фар ниже подфарников!)
+    const headlightLenses = [];
     const headlightBeams = [];
-    [-0.74, 0.74].forEach((hx) => {
-      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 12), MATERIALS.truckHeadlight);
-      lens.rotation.x = Math.PI / 2;
-      lens.position.set(hx, 0.42, 2.38);
-      fallbackTruckVisual.add(lens);
+    const gazEmissiveHeadlightMats = [];
+    const DEFAULT_HL_X = 0.76;
+    const DEFAULT_HL_Y = 0.12; // центр больших круглых фар (подфарники выше на ~0.42)
+    const DEFAULT_HL_Z = 2.38;
 
-      const coneGeo = new THREE.ConeGeometry(1.15, 7.6, 14, 1, true);
-      coneGeo.translate(0, -3.8, 0);
+    [-DEFAULT_HL_X, DEFAULT_HL_X].forEach((hx) => {
+      // Светящееся стекло большой круглой фары (видимо всегда поверх GLB-модели и фоллбэка)
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.035, 16), MATERIALS.truckHeadlight);
+      lens.rotation.x = Math.PI / 2;
+      lens.position.set(hx, DEFAULT_HL_Y, DEFAULT_HL_Z);
+      truckGroup.add(lens);
+      headlightLenses.push(lens);
+
+      // Мягкий конус света вперёд из центра круглой фары
+      const coneGeo = new THREE.ConeGeometry(1.18, 8.0, 14, 1, true);
+      coneGeo.translate(0, -4.0, 0);
       coneGeo.rotateX(-Math.PI / 2);
       const beam = new THREE.Mesh(coneGeo, MATERIALS.truckHeadlightBeam);
-      beam.position.set(hx, 0.42, 2.40);
-      beam.rotation.x = 0.07;
+      beam.position.set(hx, DEFAULT_HL_Y, DEFAULT_HL_Z + 0.02);
+      beam.rotation.x = 0.06;
       beam.visible = false;
       truckGroup.add(beam);
       headlightBeams.push(beam);
     });
 
-    const headlightSpot = new THREE.SpotLight(0xfff1c4, 0, 38, Math.PI / 4.2, 0.55, 1.3);
-    headlightSpot.position.set(0, 0.55, 2.42);
+    const headlightSpot = new THREE.SpotLight(0xfff1c4, 0, 42, Math.PI / 4.0, 0.55, 1.25);
+    headlightSpot.position.set(0, DEFAULT_HL_Y + 0.04, DEFAULT_HL_Z + 0.05);
     const headlightTarget = new THREE.Object3D();
-    headlightTarget.position.set(0, -0.65, 16.0);
+    headlightTarget.position.set(0, -0.75, 17.5);
     truckGroup.add(headlightTarget);
     headlightSpot.target = headlightTarget;
     truckGroup.add(headlightSpot);
 
-    // Стоп-сигналы
+    function positionHeadlights(hxAbs, hy, hz) {
+      const signs = [-1, 1];
+      for (let i = 0; i < 2; i++) {
+        headlightLenses[i].position.set(signs[i] * hxAbs, hy, hz);
+        headlightBeams[i].position.set(signs[i] * hxAbs, hy, hz + 0.02);
+      }
+      headlightSpot.position.set(0, hy + 0.04, hz + 0.05);
+      headlightTarget.position.set(0, hy - 0.95, hz + 15.5);
+    }
+
+    // Задние красные стоп-сигналы (видимы и с GLB-моделью)
     [-0.78, 0.78].forEach((tx) => {
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.04), MATERIALS.truckTailLight);
       lamp.position.set(tx, 0.08, -2.44);
-      fallbackTruckVisual.add(lamp);
+      truckGroup.add(lamp);
     });
     const brakeGlowLight = new THREE.PointLight(0xff1e1e, 0, 5.0, 1.6);
     brakeGlowLight.position.set(0, 0.14, -2.75);
     truckGroup.add(brakeGlowLight);
 
     function updateTruckLights(isEngineOn, isBraking) {
-      MATERIALS.truckHeadlight.emissiveIntensity = isEngineOn ? 2.4 : 0.18;
-      headlightSpot.intensity = isEngineOn ? 10.0 : 0.0;
+      const hlIntensity = isEngineOn ? 3.2 : 0.12;
+      MATERIALS.truckHeadlight.emissiveIntensity = hlIntensity;
+      for (let i = 0; i < gazEmissiveHeadlightMats.length; i++) {
+        gazEmissiveHeadlightMats[i].emissiveIntensity = isEngineOn ? 2.6 : 0.0;
+      }
+      headlightSpot.intensity = isEngineOn ? (weatherState.isRain ? 13.0 : 10.5) : 0.0;
       for (const beam of headlightBeams) beam.visible = isEngineOn;
       if (isBraking) {
         MATERIALS.truckTailLight.emissiveIntensity = 3.2;
@@ -2009,9 +2600,10 @@
     }
     syncStaticWheelPositions();
 
-    // Узлы анимируемой трансмиссии из models/gaz_66.glb (мосты osP/osZ и карданы kordan00-02)
+    // Узлы анимируемой трансмиссии и откалиброванная точка глаз водителя ГАЗ-66
     const gazAnimRig = {
       loaded: false,
+      cabEyeLocal: new CANNON.Vec3(0.44, 1.62, 1.32),
       osP: null,
       osPBasePos: null,
       osPBaseQuat: null,
@@ -2166,8 +2758,8 @@
       return true;
     }
 
-    // Исправление материала хвои/стволов low_poly_pine_tree.glb (убирает белые силуэты в тумане)
-    function fixPineTreeMaterial(rawMat, meshName, hasRealVertexColors) {
+    // Исправление материала хвои/травы/стволов (убирает белые силуэты в тумане)
+    function fixPineTreeMaterial(rawMat, meshName, hasRealVertexColors, alphaCutoff = 0.5) {
       if (!rawMat) return MATERIALS.logBark;
 
       // Если материал unlit (MeshBasicMaterial) — переводим в MeshStandardMaterial с сохранением текстур
@@ -2212,9 +2804,9 @@
       const isTooBright = col.r > 0.82 && col.g > 0.82 && col.b > 0.82;
 
       if (!isTrunk) {
-        // Жёсткий Cutout / AlphaTest для хвои и веток — корректно работает с туманом и глубиной
+        // Жёсткий Cutout / AlphaTest для хвои, веток и травы — корректно работает с туманом и глубиной
         mat.transparent = false;
-        mat.alphaTest = 0.5;
+        mat.alphaTest = alphaCutoff;
         mat.side = THREE.DoubleSide;
         mat.depthWrite = true;
 
@@ -2266,7 +2858,7 @@
         const mats = Array.isArray(child.material) ? child.material : [child.material];
         const processedMats = mats.map((m) => {
           if (options.isFoliage) {
-            return fixPineTreeMaterial(m, child.name, hasRealVertexColors);
+            return fixPineTreeMaterial(m, child.name, hasRealVertexColors, options.alphaCutoff ?? 0.5);
           }
           if (!m) return MATERIALS.rustyMetalBeam;
           const mat = m.clone();
@@ -2407,8 +2999,8 @@
 
     function isAreaClearForNature(x, z, minRoadDist = 9.5) {
       if (Math.abs(x) > 236 || Math.abs(z) > 236) return false;
-      // Стартовая база и двор гаража
-      if (x > -18 && x < 19 && z > -22 && z < 14) return false;
+      // Стартовая база (гараж + дом игрока + двор)
+      if (x > -27 && x < 19 && z > -22 && z < 14) return false;
       // Дорожная сеть
       if (getMinRoadDistance(x, z) < minRoadDist) return false;
       // Лесопилка и вершина сопки
@@ -2472,6 +3064,79 @@
         variant: Math.floor(rng() * 6)
       });
     }
+
+    // Генерация ~820 пучков травы вдоль обочин, у базы/дома, деревни и полян (без теней, 2x2 InstancedMesh)
+    const grassPlacements = [];
+    for (let attempt = 0; attempt < 2600 && grassPlacements.length < 820; attempt++) {
+      const gx = (rng() * 2 - 1) * 218;
+      const gz = (rng() * 2 - 1) * 218;
+      // Не спавним траву внутри гаража, внутри дома игрока и на бетонном въезде
+      if (gx > -20.5 && gx < 11.2 && gz > -13.5 && gz < 9.0) continue;
+      if (isPointInMud(gx, gz)) continue;
+      const rd = getMinRoadDistance(gx, gz);
+      // Трава растёт гуще вдоль обочин (4.8..18 м от дороги) и вокруг дворов
+      if (rd < 4.7) continue;
+      if (rd > 24 && rng() < 0.72) continue;
+      const gy = getTerrainHeight(gx, gz) - 0.04;
+      grassPlacements.push({
+        x: gx, y: gy, z: gz,
+        ry: rng() * Math.PI * 2,
+        s: 0.75 + rng() * 0.65,
+        variant: Math.floor(rng() * 6)
+      });
+    }
+
+    // Бетонные дорожные плиты ПАГ (въезд в гараж + трудные участки дороги и подъезд к лесопилке)
+    const SLAB_PLACEMENTS = [
+      // Двойной бетонный въезд от ворот гаража на дорогу
+      { x: -1.45, z: 2.2,  rotY: 0 }, { x:  1.45, z: 2.2,  rotY: 0 },
+      { x: -1.45, z: 7.4,  rotY: 0 }, { x:  1.45, z: 7.4,  rotY: 0 },
+      // Укрепление подъезда и выезда у грязевой ямы №1
+      { x: -1.35, z: 30.2, rotY: 0.04 }, { x:  1.45, z: 30.4, rotY: -0.05 },
+      { x: -1.20, z: 54.8, rotY: -0.04 }, { x: 1.55, z: 55.2, rotY: 0.05 },
+      // Сложный участок перед лесопилкой
+      { x: 46.5,  z: 27.6, rotY: Math.PI / 2 + 0.04 },
+      { x: 52.0,  z: 28.1, rotY: Math.PI / 2 - 0.03 },
+      // Въезд на сложный брод в западном овраге
+      { x: -135.0, z: 81.5, rotY: -0.42 },
+      { x: -115.5, z: 116.5, rotY: -0.48 },
+      // Въезд в деревню Сосновка
+      { x: 18.0,  z: 96.5, rotY: 0.56 }
+    ];
+
+    // Поддоны с ящиками (у гаража, лесопилки, деревни и на сопке)
+    const PALLET_PLACEMENTS = [
+      { x:  8.4, z: -2.6, rotY: 0.2 },
+      { x: -7.8, z: -4.2, rotY: 1.5 },
+      { x: -9.4, z:  4.5, rotY: 0.4 },
+      { x: 66.2, z: 22.0, rotY: 0.1 },
+      { x: 67.2, z: 30.5, rotY: 1.45 },
+      { x: 65.0, z: 34.0, rotY: 0.8 },
+      { x: 75.5, z: 125.0, rotY: 0.3 },
+      { x: -64.5, z: 171.5, rotY: 0.6 }
+    ];
+
+    // Декоративные деревянные ящики на земле у гаража, дома и склада
+    const STATIC_CRATE_PLACEMENTS = [
+      { x:  6.4, z: -3.2, rotY: 0.3 },
+      { x:  6.5, z: -2.3, rotY: -0.2 },
+      { x: -9.8, z: -9.5, rotY: 0.5 },
+      { x: 59.2, z: 24.5, rotY: 0.2 },
+      { x: 60.1, z: 24.7, rotY: 1.1 },
+      { x: 59.6, z: 24.6, rotY: 0.7, yExtra: 0.78 },
+      { x: -60.5, z: 177.0, rotY: 0.4 },
+      { x: 68.5, z: 129.0, rotY: -0.3 }
+    ];
+
+    // Ржавые остовы машин вдоль обочин и в кустах как атмосферные ориентиры
+    const VINTAGE_WRECK_PLACEMENTS = [
+      { x:  16.5, z: 74.0, rotY: -2.25 },
+      { x: -141.0, z: 46.5, rotY: 0.85 }
+    ];
+    const LADA_WRECK_PLACEMENTS = [
+      { x: -13.5, z: 47.5, rotY: 1.15 },
+      { x:  67.5, z: -115.0, rotY: -0.65 }
+    ];
 
     // Регистрация коллайдеров деревьев, крупных камней и бочек в пространственном пуле
     treePlacements.forEach((t) => {
@@ -2695,13 +3360,96 @@
         }
       });
 
+      // Автокалибровка позиции больших круглых фар и уровня глаз водителя по реальным габаритам models/gaz_66.glb
+      normGroup.updateMatrixWorld(true);
+      const cabBounds = new THREE.Box3();
+      const frontHeadlightBoxes = [];
+
+      rawScene.traverse((child) => {
+        if (!child.isMesh || !child.visible) return;
+        const cb = new THREE.Box3().setFromObject(child);
+        if (cb.isEmpty()) return;
+        const cc = cb.getCenter(new THREE.Vector3());
+        const cs = cb.getSize(new THREE.Vector3());
+
+        // Собираем границы передней части кабины (Z > 0.35)
+        if (cb.max.z > 0.35 && cs.y > 0.25) {
+          cabBounds.union(cb);
+        }
+
+        // Ищем отдельные меши стёкол больших фар, если они выделены в GLB
+        const cname = `${child.name || ''} ${(child.material && child.material.name) || ''}`;
+        if (/headlight|fara|lamp|light|glass|фара/i.test(cname) && cc.z > 1.7 && cc.y > -0.25 && cc.y < 0.42 && Math.abs(cc.x) > 0.45) {
+          frontHeadlightBoxes.push({ center: cc, mesh: child });
+        }
+      });
+
+      const fullAlignedBox = new THREE.Box3().setFromObject(rawScene);
+      const frontZ = fullAlignedBox.max.z;
+      const cabTopY = cabBounds.isEmpty() ? fullAlignedBox.max.y : cabBounds.max.y;
+
+      // 1) Ставим фары строго в центры больших круглых фар (ниже оранжевых подфарников!)
+      if (frontHeadlightBoxes.length >= 2) {
+        let sumAbsX = 0, sumY = 0, maxZ = frontZ - 0.04;
+        frontHeadlightBoxes.forEach(({ center, mesh }) => {
+          sumAbsX += Math.abs(center.x);
+          sumY += center.y;
+          if (center.z > maxZ) maxZ = center.z;
+          // Подключаем emissive на материал стёкол больших фар в GLB
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          const cloned = mats.map((m) => {
+            if (!m) return m;
+            const cm = m.clone();
+            if (cm.emissive) cm.emissive.setHex(0xfff1bf);
+            cm.emissiveIntensity = 0;
+            gazEmissiveHeadlightMats.push(cm);
+            return cm;
+          });
+          mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0];
+        });
+        const avgX = THREE.MathUtils.clamp(sumAbsX / frontHeadlightBoxes.length, 0.58, 0.92);
+        const avgY = THREE.MathUtils.clamp(sumY / frontHeadlightBoxes.length, -0.05, 0.28);
+        positionHeadlights(avgX, avgY, maxZ + 0.025);
+      } else {
+        // Геометрический центр больших круглых фар ГАЗ-66 (ниже подфарников: y ≈ 0.09..0.14, x ≈ ±0.76)
+        const hlZ = Math.max(2.18, frontZ - 0.05);
+        const hlY = THREE.MathUtils.clamp(-0.48 + 0.60, 0.06, 0.16);
+        positionHeadlights(0.76, hlY, hlZ);
+      }
+
+      // 2) Вычисляем точную высоту крыши кабины по вершинам в зоне водителя (без кузова и антенн)
+      let trueCabRoofY = cabTopY;
+      let sampledCabMaxY = -Infinity;
+      const _tmpV = new THREE.Vector3();
+      rawScene.traverse((child) => {
+        if (!child.isMesh || !child.visible || !child.geometry || !child.geometry.attributes.position) return;
+        const pos = child.geometry.attributes.position;
+        const step = Math.max(1, Math.floor(pos.count / 900));
+        for (let i = 0; i < pos.count; i += step) {
+          _tmpV.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
+          if (_tmpV.z > 0.95 && _tmpV.z < 2.15 && Math.abs(_tmpV.x) < 0.78 && _tmpV.y > 0.8 && _tmpV.y < 2.35) {
+            if (_tmpV.y > sampledCabMaxY) sampledCabMaxY = _tmpV.y;
+          }
+        }
+      });
+      if (sampledCabMaxY > 1.35) trueCabRoofY = sampledCabMaxY;
+
+      // Камера на уровне глаз водителя: высоко над торпедой и крыльями, с чистым обзором дороги поверх капота
+      const eyeY = THREE.MathUtils.clamp(trueCabRoofY - 0.22, 1.54, 1.86);
+      const eyeZ = THREE.MathUtils.clamp(frontZ - 1.06, 1.20, 1.38);
+      gazAnimRig.cabEyeLocal.set(0.44, eyeY, eyeZ);
+
+      steeringPivot.position.set(0.44, eyeY - 0.50, eyeZ + 0.48);
+      steeringPivot.rotation.x = -0.60;
+      steeringPivot.scale.setScalar(0.82);
+
       gazAnimRig.loaded = true;
       fallbackTruckVisual.visible = false;
       truckGroup.add(normGroup);
     }
 
-    // Интеграция пака деревьев и камней (models/low_poly_pine_tree.glb) через InstancedMesh
-    function mountPineAndRocksPack(gltf) {
+    // Интеграция пака сосен (models/low_poly_pine_tree.glb) через InstancedMesh
+    function mountPineAndRocksPack(gltf, customTreeSubset = treePlacements, includeRocks = false) {
       const root = gltf.scene;
       root.updateMatrixWorld(true);
 
@@ -2769,10 +3517,9 @@
         if (proto) rockProtos.push(proto);
       });
 
-      // Распределяем 620 деревьев по вариантам в 2x2 пространственных InstancedMesh (куллинг дальних зон + тени)
-      if (treeProtos.length > 0) {
+      if (treeProtos.length > 0 && customTreeSubset.length > 0) {
         const buckets = treeProtos.map(() => []);
-        treePlacements.forEach((tp) => {
+        customTreeSubset.forEach((tp) => {
           buckets[tp.variant % treeProtos.length].push(tp);
         });
         buckets.forEach((list, idx) => {
@@ -2780,8 +3527,7 @@
         });
       }
 
-      // Распределяем 220 камней по вариантам Icosphere -> InstancedMesh (без castShadow ради 60 FPS)
-      if (rockProtos.length > 0) {
+      if (includeRocks && rockProtos.length > 0) {
         const rBuckets = rockProtos.map(() => []);
         rockPlacements.forEach((rp) => {
           rBuckets[rp.variant % rockProtos.length].push(rp);
@@ -2920,16 +3666,260 @@
       }
     }
 
-    // Асинхронная загрузка всех 7 GLB-моделей из Пакета №1
+    // Прототип деревянного ящика для спавна физических ящиков в кузов ГАЗ-66
+    let woodenCrateProto = null;
+
+    // 1) Реалистичная ель (models/low-poly_game-ready_spruce_tree.glb, alphaCutoff: 0.47, doubleSided: true)
+    function mountSpruceTreesGLB(gltf, spruceSubset) {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+      root.traverse((child) => {
+        if (!child.isMesh || !child.geometry) return;
+        const hasVC = sanitizeVertexColors(child.geometry);
+        if (Array.isArray(child.material)) {
+          child.material = child.material.map((m) => fixPineTreeMaterial(m, child.name, hasVC, 0.47));
+        } else {
+          child.material = fixPineTreeMaterial(child.material, child.name, hasVC, 0.47);
+        }
+      });
+
+      const proto = extractPrototypeFromNode(root, 10.6, { isFoliage: true, alphaCutoff: 0.47 });
+      if (!proto) return false;
+      spawnSpatialInstancedPrototype(proto, spruceSubset, true, true);
+      return true;
+    }
+
+    // 2) Деревянные столбы ЛЭП (models/electrical_powerline_pole_free_asset.glb) через InstancedMesh
+    function mountPowerlinePolesGLB(gltf) {
+      const proto = extractPrototypeFromNode(gltf.scene, 8.6);
+      if (!proto) return false;
+      fallbackPowerPolesGroup.visible = false;
+      spawnInstancedPrototype(proto, powerPoleTransforms, true, true);
+      return true;
+    }
+
+    // 3) Бетонные дорожные плиты ПАГ (models/lowpoly_concrete_slabs.glb) через InstancedMesh + коллайдеры
+    function mountConcreteSlabsGLB(gltf) {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+      // Если внутри несколько плит рядом — берём первый отдельный меш плиты для чистой укладки
+      let targetNode = root;
+      const meshKids = [];
+      root.traverse((c) => { if (c.isMesh) meshKids.push(c); });
+      if (meshKids.length > 1) {
+        targetNode = meshKids[0];
+      }
+
+      const rawBox = new THREE.Box3().setFromObject(targetNode);
+      const rawSz = rawBox.getSize(new THREE.Vector3());
+      const maxHoriz = Math.max(rawSz.x, rawSz.z, 0.001);
+      const targetLen = 5.0;
+      const scale = targetLen / maxHoriz;
+      const proto = extractPrototypeFromNode(targetNode, null, { scale });
+      if (!proto) return false;
+
+      // Если плита вытянута по X — поворачиваем на 90°, чтобы длина шла вдоль Z
+      const rotateQuarter = proto.width > proto.depth * 1.15 ? Math.PI / 2 : 0;
+      const slabW = rotateQuarter ? proto.depth : proto.width;
+      const slabD = rotateQuarter ? proto.width : proto.depth;
+      const slabH = Math.max(0.14, Math.min(0.28, proto.height));
+
+      const transforms = SLAB_PLACEMENTS.map((s) => {
+        const sy = getTerrainHeight(s.x, s.z) - 0.02;
+        const rotY = s.rotY + rotateQuarter;
+        // Физический коллайдер бетонной плиты (тонкий ровный бокс поверх грунта)
+        const body = new CANNON.Body({ mass: 0, material: defaultPhysMat });
+        body.addShape(new CANNON.Box(new CANNON.Vec3(slabW * 0.5, slabH * 0.5, slabD * 0.5)));
+        body.position.set(s.x, sy + slabH * 0.5, s.z);
+        body.quaternion.setFromEuler(0, s.rotY, 0);
+        world.addBody(body);
+        return { x: s.x, y: sy, z: s.z, ry: rotY, s: 1 };
+      });
+
+      spawnInstancedPrototype(proto, transforms, false, true);
+      return true;
+    }
+
+    // 4) Деревянные ящики (models/wooden_crate_-_low_poly_wooden_box.glb) — статика + физика в кузов!
+    function mountWoodenCratesGLB(gltf) {
+      const proto = extractPrototypeFromNode(gltf.scene, 0.78);
+      if (!proto) return false;
+      woodenCrateProto = proto;
+
+      const transforms = STATIC_CRATE_PLACEMENTS.map((c) => {
+        const cy = getTerrainHeight(c.x, c.z) + (c.yExtra || 0);
+        if (!c.yExtra) {
+          addStaticBoxColliderOnly(0.76, 0.78, 0.76, c.x, cy + 0.39, c.z, c.rotY);
+        }
+        return { x: c.x, y: cy, z: c.z, ry: c.rotY, s: 1 };
+      });
+      spawnInstancedPrototype(proto, transforms, false, true);
+      return true;
+    }
+
+    // 5) Деревянные поддоны с ящиками (models/wooden_pallet_with_crates__low_poly.glb) через InstancedMesh
+    function mountWoodenPalletsGLB(gltf) {
+      const proto = extractPrototypeFromNode(gltf.scene, 1.22);
+      if (!proto) return false;
+
+      const transforms = PALLET_PLACEMENTS.map((p) => {
+        const py = getTerrainHeight(p.x, p.z) - 0.02;
+        addStaticBoxColliderOnly(proto.width * 0.9, proto.height, proto.depth * 0.9, p.x, py + proto.height * 0.5, p.z, p.rotY);
+        return { x: p.x, y: py, z: p.z, ry: p.rotY, s: 1 };
+      });
+      spawnInstancedPrototype(proto, transforms, false, true);
+      return true;
+    }
+
+    // 6) Ящик с инструментами в гараже (models/low_poly_tool_box.glb)
+    function mountToolBoxGLB(gltf) {
+      const proto = extractPrototypeFromNode(gltf.scene, 0.28);
+      if (!proto) return false;
+      const placements = [
+        { x: -3.72, y: 0.96, z: -5.25, ry: 0.35, s: 1.0 },
+        { x: -3.05, y: 2.20, z: -12.32, ry: -0.2, s: 0.95 }
+      ];
+      spawnInstancedPrototype(proto, placements, false, true);
+      return true;
+    }
+
+    // 7) Пак травы (models/realistic_lowpoly_grass.glb): ОБЯЗАТЕЛЬНО удаляем/скрываем серый пол Plane001!
+    function mountGrassPackGLB(gltf) {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+
+      // Удаляем/скрываем Plane001 (серый пол из пака)
+      const toRemove = [];
+      root.traverse((obj) => {
+        if (/^plane0*1$/i.test(obj.name) || /plane|floor|ground/i.test(obj.name)) {
+          obj.visible = false;
+          toRemove.push(obj);
+        }
+      });
+      toRemove.forEach((obj) => {
+        if (obj.parent) obj.parent.remove(obj);
+      });
+
+      const grassNodes = [];
+      root.traverse((obj) => {
+        if (/^grass0*[1-6]$/i.test(obj.name)) {
+          grassNodes.push(obj);
+        }
+      });
+      if (grassNodes.length === 0) {
+        root.traverse((obj) => {
+          if (obj.isMesh && !/plane|floor|ground/i.test(obj.name)) grassNodes.push(obj);
+        });
+      }
+
+      const grassProtos = [];
+      grassNodes.forEach((gn) => {
+        const proto = extractPrototypeFromNode(gn, 0.62, { isFoliage: true, alphaCutoff: 0.5 });
+        if (proto) {
+          // Гарантируем alphaTest: 0.5 и transparent: false на всех пучках травы
+          proto.parts.forEach((p) => {
+            const mats = Array.isArray(p.material) ? p.material : [p.material];
+            mats.forEach((m) => {
+              m.alphaTest = 0.5;
+              m.transparent = false;
+              m.side = THREE.DoubleSide;
+              m.depthWrite = true;
+              m.needsUpdate = true;
+            });
+          });
+          grassProtos.push(proto);
+        }
+      });
+
+      if (grassProtos.length === 0) return false;
+      const buckets = grassProtos.map(() => []);
+      grassPlacements.forEach((gp) => {
+        buckets[gp.variant % grassProtos.length].push(gp);
+      });
+      buckets.forEach((list, idx) => {
+        spawnSpatialInstancedPrototype(grassProtos[idx], list, false, true); // без castShadow ради 60 FPS!
+      });
+      return true;
+    }
+
+    // 8) Пак из 5 камней (models/low_poly_rocks.glb: Rock1–Rock5) через InstancedMesh без теней
+    function mountRocksPackGLB(gltf) {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+
+      const rockNodes = [];
+      root.traverse((obj) => {
+        if (/^rock0*[1-5]$/i.test(obj.name)) rockNodes.push(obj);
+      });
+      if (rockNodes.length === 0) {
+        root.traverse((obj) => {
+          if (obj.isMesh && !/plane|floor|ground/i.test(obj.name)) rockNodes.push(obj);
+        });
+      }
+
+      const rockProtos = [];
+      rockNodes.forEach((rn) => {
+        const proto = extractPrototypeFromNode(rn, 1.05, { isFoliage: false, isRock: true });
+        if (proto) rockProtos.push(proto);
+      });
+
+      if (rockProtos.length === 0) return false;
+      const buckets = rockProtos.map(() => []);
+      rockPlacements.forEach((rp) => {
+        buckets[rp.variant % rockProtos.length].push(rp);
+      });
+      buckets.forEach((list, idx) => {
+        spawnSpatialInstancedPrototype(rockProtos[idx], list, false, true); // без castShadow ради 60 FPS!
+      });
+      return true;
+    }
+
+    // 9 & 10) Ржавые остовы машин вдоль обочин и в кустах (ориентиры + коллайдеры)
+    function mountCarWreckGLB(gltf, placements, targetHeight) {
+      const proto = extractPrototypeFromNode(gltf.scene, targetHeight);
+      if (!proto) return false;
+
+      const transforms = placements.map((p) => {
+        const py = getTerrainHeight(p.x, p.z) - 0.14;
+        addStaticBoxColliderOnly(
+          Math.min(proto.width, 2.3),
+          Math.min(proto.height, 1.6),
+          Math.min(proto.depth, 4.4),
+          p.x, py + 0.72, p.z, p.rotY
+        );
+        return { x: p.x, y: py, z: p.z, ry: p.rotY, s: 1 };
+      });
+      spawnInstancedPrototype(proto, transforms, true, true);
+      return true;
+    }
+
+    // Асинхронная загрузка всех GLB-моделей (Пакет №1 + Обновление №2)
     async function loadAllAssets() {
+      // 75% леса — новые реалистичные ели spruce, 25% — сосны из базового пака для разнообразия
+      const spruceSubset = treePlacements.filter((_, i) => i % 4 !== 0);
+      const pineSubset = treePlacements.filter((_, i) => i % 4 === 0);
+
+      let spruceLoaded = false;
+      let rocksLoaded = false;
+
       const jobs = [
         { path: 'models/gaz_66.glb', label: 'ГАЗ-66', handler: mountGaz66GLB, key: 'gaz' },
-        { path: 'models/low_poly_pine_tree.glb', label: 'Хвойный лес и камни', handler: mountPineAndRocksPack, key: 'pine' },
+        { path: 'models/low-poly_game-ready_spruce_tree.glb', label: 'Реалистичные ели', handler: (g) => { spruceLoaded = mountSpruceTreesGLB(g, spruceSubset); return spruceLoaded; }, key: 'spruce' },
+        { path: 'models/low_poly_rocks.glb', label: 'Камни Rock1–Rock5', handler: (g) => { rocksLoaded = mountRocksPackGLB(g); return rocksLoaded; }, key: 'rocks' },
+        { path: 'models/realistic_lowpoly_grass.glb', label: 'Трава Grass01–06', handler: mountGrassPackGLB, key: 'grass' },
+        { path: 'models/electrical_powerline_pole_free_asset.glb', label: 'Столбы ЛЭП', handler: mountPowerlinePolesGLB, key: 'poles' },
+        { path: 'models/lowpoly_concrete_slabs.glb', label: 'Бетонные плиты ПАГ', handler: mountConcreteSlabsGLB, key: 'slabs' },
+        { path: 'models/wooden_crate_-_low_poly_wooden_box.glb', label: 'Деревянные ящики', handler: mountWoodenCratesGLB, key: 'crates' },
+        { path: 'models/wooden_pallet_with_crates__low_poly.glb', label: 'Поддоны с ящиками', handler: mountWoodenPalletsGLB, key: 'pallets' },
+        { path: 'models/low_poly_tool_box.glb', label: 'Ящик с инструментами', handler: mountToolBoxGLB, key: 'toolbox' },
+        { path: 'models/rusty_old_car_3d_model_vintage_vehicle_low_poly.glb', label: 'Остов ретро-авто', handler: (g) => mountCarWreckGLB(g, VINTAGE_WRECK_PLACEMENTS, 1.55), key: 'vintageCar' },
+        { path: 'models/ukrainewar_car_lada_destroyed_scan_free.glb', label: 'Остов Лады', handler: (g) => mountCarWreckGLB(g, LADA_WRECK_PLACEMENTS, 1.42), key: 'ladaCar' },
         { path: 'models/old_house.glb', label: 'Деревянные дома', handler: (g) => mountVillageHouseType(g, 0, 6.2), key: 'oldHouse' },
         { path: 'models/8223612f374f4b03ac3feffacba9e8e9.glb', label: 'Деревенские дома СССР', handler: (g) => mountVillageHouseType(g, 1, 6.8), key: 'ussrHouse' },
         { path: 'models/low_poly_rusty_barrel.glb', label: 'Ржавые бочки', handler: mountRustyBarrels, key: 'barrel' },
         { path: 'models/jerry_can__fuel_canister_-_low_poly.glb', label: 'Канистра', handler: mountJerryCanGLB, key: 'jerrycan' },
-        { path: 'models/car_battery_cleanrusted_fbx_low_poly_free.glb', label: 'Аккумулятор', handler: mountCarBatteryGLB, key: 'battery' }
+        { path: 'models/car_battery_cleanrusted_fbx_low_poly_free.glb', label: 'Аккумулятор', handler: mountCarBatteryGLB, key: 'battery' },
+        { path: 'models/low_poly_pine_tree.glb', label: 'Сосны', handler: (g) => mountPineAndRocksPack(g, pineSubset, !rocksLoaded), key: 'pine' }
       ];
 
       let completed = 0;
@@ -2939,11 +3929,9 @@
         try {
           const gltf = await gltfLoader.loadAsync(job.path);
           const ok = job.handler(gltf);
-          if (job.key === 'pine' && ok === false) missingFlags.pine = true;
           if (job.key === 'barrel' && ok === false) missingFlags.barrel = true;
         } catch (err) {
           console.warn(`[Ассет не загружен: ${job.path}] Используется фоллбэк`, err);
-          if (job.key === 'pine') missingFlags.pine = true;
           if (job.key === 'barrel') missingFlags.barrel = true;
         } finally {
           completed++;
@@ -2951,10 +3939,13 @@
           loadBarFillEl.style.width = `${pct}%`;
           loadStatusEl.textContent = completed < jobs.length
             ? `Загружено ${completed}/${jobs.length}: ${job.label}...`
-            : 'Все ассеты и локация 500×500 м готовы!';
+            : 'Все ассеты Обновления №2 готовы!';
         }
       }));
 
+      if (!spruceLoaded && !rocksLoaded) {
+        missingFlags.pine = true;
+      }
       spawnFallbackForestAndProps(missingFlags);
     }
 
@@ -3016,10 +4007,21 @@
         mapBgCtx.fillRect(mx - 1.5, my - 1.5, 3, 3);
       });
 
-      // Ключевые точки: База (зелёная), Лесопилка (жёлтая), Сопка (голубая)
+      // Остовы машин (серые ориентиры)
+      mapBgCtx.fillStyle = '#9ca3af';
+      [...VINTAGE_WRECK_PLACEMENTS, ...LADA_WRECK_PLACEMENTS].forEach((w) => {
+        const [wx, wy] = worldToMini(w.x, w.z);
+        mapBgCtx.fillRect(wx - 1.5, wy - 1.5, 3, 3);
+      });
+
+      // Ключевые точки: Гараж (зелёная), Дом игрока (оранжевая), Лесопилка (жёлтая), Сопка (голубая)
       const [gx, gy] = worldToMini(0, -6);
       mapBgCtx.fillStyle = '#4ade80';
       mapBgCtx.fillRect(gx - 2.5, gy - 2.5, 5, 5);
+
+      const [hx0, hy0] = worldToMini(-15.5, -7.5);
+      mapBgCtx.fillStyle = '#fb923c';
+      mapBgCtx.fillRect(hx0 - 2.2, hy0 - 2.2, 4.4, 4.4);
 
       const [sx, sy] = worldToMini(SAWMILL_ZONE.x, SAWMILL_ZONE.z);
       mapBgCtx.fillStyle = '#facc15';
@@ -3071,7 +4073,7 @@
     // =========================================================================
     const MAX_CAB_YAW = THREE.MathUtils.degToRad(110);
     const MAX_CAB_PITCH = THREE.MathUtils.degToRad(40);
-    const DEFAULT_CAB_PITCH = -0.08;
+    const DEFAULT_CAB_PITCH = -0.05;
     const DEFAULT_ORBIT_PITCH = 0.34;
     const MIN_ORBIT_PITCH = 0.04;
     const MAX_ORBIT_PITCH = 1.22;
@@ -3094,7 +4096,15 @@
       isFirstPersonCam: false,
       steerAngle: 0,
       cargoLogs: [],
-      cargoLoadedAt: null
+      cargoCrates: [],
+      cargoLoadedAt: null,
+      cratesLoadedAt: null,
+      // Шкалы выживания (0..100)
+      hunger: 88,
+      thirst: 86,
+      warmth: 92,
+      energy: 94,
+      sleeping: false
     };
 
     const driveCam = {
@@ -3192,7 +4202,101 @@
     const driveHud = document.getElementById('drive-hud');
     const toastEl = document.getElementById('toast-msg');
     const btnLoadCargo = document.getElementById('btn-load-cargo');
+    const btnLoadCrates = document.getElementById('btn-load-crates');
     const btnRecover = document.getElementById('btn-recover');
+    const survivalHud = document.getElementById('survival-hud');
+    const sleepFadeEl = document.getElementById('sleep-fade');
+    const fillHunger = document.getElementById('fill-hunger');
+    const fillThirst = document.getElementById('fill-thirst');
+    const fillWarmth = document.getElementById('fill-warmth');
+    const fillEnergy = document.getElementById('fill-energy');
+
+    // Ручная смена погоды по кнопке (Ясно / Дождь)
+    document.getElementById('btn-weather').addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.playSwitch();
+      weatherState.isRain = !weatherState.isRain;
+      weatherState.autoTimer = 0;
+      applySkyAndWeather();
+      showToast(weatherState.isRain ? 'Пошёл дождь — в доме можно растопить печь' : 'Погода прояснилась!');
+    });
+
+    let survivalUiTick = 0;
+    let coldWarnCooldown = 0;
+    function updateSurvivalAndWeather(dt) {
+      // Медленный ход времени суток (1 игровой час ≈ 90 сек) и автосмена погоды
+      weatherState.timeOfDay = (weatherState.timeOfDay + dt * (1 / 90)) % 24;
+      weatherState.autoTimer += dt;
+      if (weatherState.autoTimer > 150) {
+        weatherState.autoTimer = 0;
+        weatherState.isRain = !weatherState.isRain;
+        applySkyAndWeather();
+        showToast(weatherState.isRain ? 'Начался дождь! Держитесь в тепле' : 'Дождь закончился, выглянуло солнце');
+      }
+
+      // Проверка, находится ли игрок внутри дома, гаража или тёплой кабины
+      const px = state.mode === 'walk' ? state.playerPos.x : chassisBody.position.x;
+      const pz = state.mode === 'walk' ? state.playerPos.z : chassisBody.position.z;
+      const inHouse = (state.mode === 'walk' && px > HOUSE_BOUNDS.minX && px < HOUSE_BOUNDS.maxX && pz > HOUSE_BOUNDS.minZ && pz < HOUSE_BOUNDS.maxZ);
+      const inGarage = (px > -5.1 && px < 5.1 && pz > -13.1 && pz < 0.2);
+
+      // Работа печи и мерцание огня
+      if (houseState.stoveLit) {
+        houseState.stoveBurnLeft -= dt;
+        if (houseState.stoveBurnLeft <= 0) {
+          houseState.stoveLit = false;
+          houseState.stoveBurnLeft = 0;
+          MATERIALS.stoveFirebox.emissiveIntensity = 0;
+          houseState.stoveLight.intensity = 0;
+        } else {
+          const flick = 0.85 + Math.sin(performance.now() * 0.015) * 0.15;
+          MATERIALS.stoveFirebox.emissiveIntensity = 2.6 * flick;
+          houseState.stoveLight.intensity = 3.8 * flick;
+        }
+      }
+
+      // Плавное открытие/закрытие входной двери дома
+      if (houseState.doorPivot) {
+        const targetAng = houseState.doorOpen ? -1.45 : 0;
+        houseState.doorAngle += (targetAng - houseState.doorAngle) * Math.min(1, dt * 8);
+        houseState.doorPivot.rotation.y = houseState.doorAngle;
+      }
+
+      // Изменение шкал выживания
+      if (!state.sleeping) {
+        state.hunger = Math.max(0, state.hunger - 0.16 * dt);
+        state.thirst = Math.max(0, state.thirst - 0.22 * dt);
+        state.energy = Math.max(0, state.energy - 0.12 * dt);
+
+        let warmthRate = weatherState.isRain ? -0.55 : -0.06;
+        if (inHouse) {
+          warmthRate = houseState.stoveLit ? 7.5 : 1.4;
+        } else if (inGarage) {
+          warmthRate = 0.8;
+        } else if (state.mode === 'drive' && state.engineOn) {
+          warmthRate = 2.8; // печка кабины греет при заведённом моторе
+        }
+        state.warmth = Math.max(0, Math.min(100, state.warmth + warmthRate * dt));
+
+        if (coldWarnCooldown > 0) coldWarnCooldown -= dt;
+        if (state.warmth < 25 && coldWarnCooldown <= 0) {
+          coldWarnCooldown = 25;
+          showToast('Холодно! Зайдите в дом и растопите печь или включите двигатель');
+        }
+      }
+
+      // Обновление полосок HUD (каждые 6 кадров для экономии DOM-отрисовок)
+      if ((survivalUiTick++ % 6) === 0) {
+        fillHunger.style.width = `${Math.round(state.hunger)}%`;
+        fillThirst.style.width = `${Math.round(state.thirst)}%`;
+        fillWarmth.style.width = `${Math.round(state.warmth)}%`;
+        fillEnergy.style.width = `${Math.round(state.energy)}%`;
+        if ((survivalUiTick % 60) === 0) applySkyAndWeather();
+      }
+
+      const camY = state.mode === 'walk' ? state.playerPos.y : chassisBody.position.y + 1.5;
+      updateRainParticles(dt, px, camY, pz, inHouse || inGarage || state.mode === 'drive');
+    }
 
     let toastTimer = null;
     function showToast(text) {
@@ -3497,6 +4601,41 @@
         }
       } else if (act.type === 'door') {
         enterTruck();
+      } else if (act.type === 'house_door') {
+        houseState.doorOpen = !houseState.doorOpen;
+        audio.playSwitch();
+      } else if (act.type === 'eat') {
+        state.hunger = Math.min(100, state.hunger + 45);
+        state.warmth = Math.min(100, state.warmth + 6);
+        audio.playEat();
+        showToast('Вы поели (Голод восстановлен)');
+      } else if (act.type === 'drink') {
+        state.thirst = Math.min(100, state.thirst + 50);
+        audio.playFuelPour();
+        showToast('Вы попили воды (Жажда восстановлена)');
+      } else if (act.type === 'stove') {
+        houseState.stoveLit = true;
+        houseState.stoveBurnLeft = 180;
+        audio.playFireLight();
+        showToast('Печь растоплена! В доме стало тепло и уютно');
+      } else if (act.type === 'bed') {
+        if (state.sleeping) return;
+        state.sleeping = true;
+        audio.playSwitch();
+        sleepFadeEl.style.opacity = '1';
+        setTimeout(() => {
+          weatherState.timeOfDay = 8.5;
+          weatherState.isRain = false;
+          weatherState.autoTimer = 0;
+          applySkyAndWeather();
+          state.energy = 100;
+          state.warmth = 100;
+          state.hunger = Math.max(15, state.hunger - 12);
+          state.thirst = Math.max(15, state.thirst - 15);
+          sleepFadeEl.style.opacity = '0';
+          state.sleeping = false;
+          showToast('Вы выспались! Наступило ясное утро, бодрость 100%');
+        }, 850);
       }
     });
 
@@ -3512,6 +4651,7 @@
       walkInput.moveVec.y = 0;
 
       driveHud.style.display = 'block';
+      survivalHud.classList.add('in-drive');
       resetAllDriveControls();
       resetDriveCamera(true);
 
@@ -3542,6 +4682,7 @@
     function exitTruck() {
       state.mode = 'walk';
       driveHud.style.display = 'none';
+      survivalHud.classList.remove('in-drive');
       walkHud.style.display = 'block';
       crosshair.style.display = 'block';
       touchLayer.style.display = 'block';
@@ -3699,6 +4840,78 @@
         : 'Загружено 720 кг брёвен!');
     });
 
+    // Погрузка / разгрузка физических деревянных ящиков (wooden_crate_-_low_poly_wooden_box.glb) в кузов ГАЗ-66
+    function clearCargoCrates() {
+      state.cargoCrates.forEach(({ mesh, body }) => {
+        scene.remove(mesh);
+        world.removeBody(body);
+      });
+      state.cargoCrates = [];
+      state.cratesLoadedAt = null;
+    }
+
+    function createPhysicalCrateMesh() {
+      if (woodenCrateProto) {
+        const g = new THREE.Group();
+        woodenCrateProto.parts.forEach((p) => {
+          const m = new THREE.Mesh(p.geometry, p.material);
+          m.position.y = -woodenCrateProto.height * 0.5;
+          m.castShadow = true;
+          m.receiveShadow = true;
+          g.add(m);
+        });
+        return g;
+      }
+      const fallback = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.76, 0.76), MATERIALS.workbenchWood);
+      fallback.castShadow = true;
+      return fallback;
+    }
+
+    btnLoadCrates.addEventListener('click', () => {
+      const px = chassisBody.position.x;
+      const pz = chassisBody.position.z;
+      const atBase = Math.hypot(px - BASE_CARGO_ZONE.x, pz - BASE_CARGO_ZONE.z) < BASE_CARGO_ZONE.radius;
+      const atVillage = Math.hypot(px - VILLAGE_CARGO_ZONE.x, pz - VILLAGE_CARGO_ZONE.z) < VILLAGE_CARGO_ZONE.radius;
+
+      if (state.cargoCrates.length > 0) {
+        const delivered = (atVillage && state.cratesLoadedAt === 'base') || (atBase && state.cratesLoadedAt !== 'base');
+        clearCargoCrates();
+        audio.playSwitch();
+        btnLoadCrates.textContent = 'ЗАГРУЗИТЬ ЯЩИКИ';
+        showToast(delivered ? 'Груз ящиков успешно доставлен!' : 'Ящики выгружены из кузова');
+        return;
+      }
+
+      audio.playMetalClank();
+      const offsets = [
+        [-0.44, 0.85, -0.35], [ 0.44, 0.85, -0.35],
+        [-0.44, 0.85, -1.32], [ 0.44, 0.85, -1.32]
+      ];
+      offsets.forEach(([ox, oy, oz]) => {
+        const mesh = createPhysicalCrateMesh();
+        scene.add(mesh);
+
+        const body = new CANNON.Body({
+          mass: 110, // 4 * 110 кг = 440 кг физического груза ящиков!
+          material: defaultPhysMat,
+          linearDamping: 0.16,
+          angularDamping: 0.35
+        });
+        body.addShape(new CANNON.Box(new CANNON.Vec3(0.38, 0.38, 0.38)));
+        const worldPos = chassisBody.pointToWorldFrame(new CANNON.Vec3(ox, oy, oz));
+        body.position.copy(worldPos);
+        body.quaternion.copy(chassisBody.quaternion);
+        world.addBody(body);
+
+        state.cargoCrates.push({ mesh, body });
+      });
+
+      state.cratesLoadedAt = atBase ? 'base' : (atVillage ? 'village' : 'sawmill');
+      chassisBody.wakeUp();
+      btnLoadCrates.textContent = 'ВЫГРУЗИТЬ ЯЩИКИ';
+      showToast('Загружено 440 кг ящиков! Отвезите их в дер. Сосновка или на лесопилку');
+    });
+
     // =========================================================================
     // 12. ЦИКЛ ФИЗИКИ, КАМЕРЫ, АНИМАЦИИ МОСТОВ/КАРДАНОВ И РЕНДЕРА
     // =========================================================================
@@ -3743,6 +4956,11 @@
         }
       }
 
+      // Коллизия с закрытой входной дверью дома игрока
+      if (!houseState.doorOpen && px > -11.95 && px < -11.05 && pz > -8.35 && pz < -6.65) {
+        px = state.playerPos.x > -11.5 ? -11.05 : -11.95;
+      }
+
       // Коллизия с корпусом грузовика
       const tdx = px - chassisBody.position.x;
       const tdz = pz - chassisBody.position.z;
@@ -3754,7 +4972,9 @@
         }
       }
 
-      const groundY = (px > -5.1 && px < 5.1 && pz > -13.1 && pz < 0.2) ? 0.06 : getTerrainHeight(px, pz);
+      const insideBaseFloor = (px > -5.1 && px < 5.1 && pz > -13.1 && pz < 0.2) ||
+        (px > HOUSE_BOUNDS.minX && px < HOUSE_BOUNDS.maxX && pz > HOUSE_BOUNDS.minZ && pz < HOUSE_BOUNDS.maxZ);
+      const groundY = insideBaseFloor ? 0.10 : getTerrainHeight(px, pz);
       state.playerPos.set(px, groundY + 1.72, pz);
 
       camera.position.copy(state.playerPos);
@@ -3769,6 +4989,7 @@
       });
       if (state.heldItemId) candidates.push(slotMeshes[state.heldItemId]);
       if (isTruckAssembled()) candidates.push(cabDoorHitbox);
+      for (let i = 0; i < houseInteractables.length; i++) candidates.push(houseInteractables[i]);
 
       const hits = raycaster.intersectObjects(candidates, false);
       state.targetAction = null;
@@ -3790,6 +5011,31 @@
         } else if (data.interactType === 'door') {
           state.targetAction = { type: 'door' };
           btnInteract.textContent = 'СЕСТЬ В КАБИНУ';
+          btnInteract.style.display = 'block';
+          crosshair.classList.add('active');
+        } else if (data.interactType === 'house_door') {
+          state.targetAction = { type: 'house_door' };
+          btnInteract.textContent = houseState.doorOpen ? 'ЗАКРЫТЬ ДВЕРЬ' : 'ОТКРЫТЬ ДВЕРЬ';
+          btnInteract.style.display = 'block';
+          crosshair.classList.add('active');
+        } else if (data.interactType === 'eat') {
+          state.targetAction = { type: 'eat' };
+          btnInteract.textContent = 'ПОЕСТЬ (+ГОЛОД)';
+          btnInteract.style.display = 'block';
+          crosshair.classList.add('active');
+        } else if (data.interactType === 'drink') {
+          state.targetAction = { type: 'drink' };
+          btnInteract.textContent = 'ПОПИТЬ (+ЖАЖДА)';
+          btnInteract.style.display = 'block';
+          crosshair.classList.add('active');
+        } else if (data.interactType === 'stove') {
+          state.targetAction = { type: 'stove' };
+          btnInteract.textContent = houseState.stoveLit ? 'ПОДБРОСИТЬ ДРОВ (+ТЕПЛО)' : 'РАСТОПИТЬ ПЕЧЬ';
+          btnInteract.style.display = 'block';
+          crosshair.classList.add('active');
+        } else if (data.interactType === 'bed') {
+          state.targetAction = { type: 'bed' };
+          btnInteract.textContent = 'ПОСПАТЬ ДО УТРА';
           btnInteract.style.display = 'block';
           crosshair.classList.add('active');
         }
@@ -3815,7 +5061,7 @@
 
     function updateDriveCamera(dt, forwardSpeed) {
       if (state.isFirstPersonCam) {
-        const headWorld = chassisBody.pointToWorldFrame(new CANNON.Vec3(0.46, 1.38, 1.54));
+        const headWorld = chassisBody.pointToWorldFrame(gazAnimRig.cabEyeLocal);
         camera.position.set(headWorld.x, headWorld.y, headWorld.z);
         _chassisQuat.set(
           chassisBody.quaternion.x, chassisBody.quaternion.y,
@@ -3948,8 +5194,11 @@
 
       const inMud = isPointInMud(px, pz);
 
+      const nearBase = Math.hypot(px - BASE_CARGO_ZONE.x, pz - BASE_CARGO_ZONE.z) < BASE_CARGO_ZONE.radius;
       const nearSawmill = Math.hypot(px - SAWMILL_ZONE.x, pz - SAWMILL_ZONE.z) < SAWMILL_ZONE.radius;
+      const nearVillage = Math.hypot(px - VILLAGE_CARGO_ZONE.x, pz - VILLAGE_CARGO_ZONE.z) < VILLAGE_CARGO_ZONE.radius;
       const nearHilltop = Math.hypot(px - HILLTOP_ZONE.x, pz - HILLTOP_ZONE.z) < HILLTOP_ZONE.radius;
+
       if (state.cargoLogs.length > 0) {
         btnLoadCargo.style.display = 'block';
         btnLoadCargo.textContent = (nearHilltop && state.cargoLoadedAt === 'sawmill')
@@ -3960,6 +5209,18 @@
         btnLoadCargo.textContent = 'ЗАГРУЗИТЬ БРЁВНА';
       } else {
         btnLoadCargo.style.display = 'none';
+      }
+
+      if (state.cargoCrates.length > 0) {
+        btnLoadCrates.style.display = 'block';
+        btnLoadCrates.textContent = (nearVillage && state.cratesLoadedAt === 'base')
+          ? 'СДАТЬ ЯЩИКИ В СОСНОВКЕ'
+          : 'ВЫГРУЗИТЬ ЯЩИКИ';
+      } else if (nearBase || nearSawmill || nearVillage) {
+        btnLoadCrates.style.display = 'block';
+        btnLoadCrates.textContent = 'ЗАГРУЗИТЬ ЯЩИКИ';
+      } else {
+        btnLoadCrates.style.display = 'none';
       }
 
       const forwardWorld = new CANNON.Vec3(0, 0, 1);
@@ -4102,6 +5363,13 @@
         item.mesh.position.copy(item.body.position);
         item.mesh.quaternion.copy(item.body.quaternion);
       }
+      for (let i = 0; i < state.cargoCrates.length; i++) {
+        const item = state.cargoCrates[i];
+        item.mesh.position.copy(item.body.position);
+        item.mesh.quaternion.copy(item.body.quaternion);
+      }
+
+      updateSurvivalAndWeather(dt);
 
       if (state.mode === 'walk') {
         updateWalkMode(dt);
